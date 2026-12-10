@@ -1,0 +1,69 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isTeacher() {
+      return isSignedIn() &&
+        userEmail() in [
+          'rwvradenbu16@gmail.com',
+          'richard.vradenburgh@patelhs.org'
+        ];
+    }
+
+    function isSchoolUser() {
+      return isSignedIn() && userEmail().matches('.*@patelhs\\.org$');
+    }
+
+    function hasCourseAccess(courseId) {
+      return isTeacher() || (
+        isSchoolUser() &&
+        exists(/databases/$(database)/documents/emailIndex/$(userEmail())) &&
+        courseId in get(/databases/$(database)/documents/emailIndex/$(userEmail())).data.enrolledCourses
+      );
+    }
+
+    // Master roster records (Student ID, name, emails, current/past courses)
+    match /students/{studentId} {
+      allow read, write: if isTeacher();
+    }
+
+    // Fast single-document lookup by lowercase school email
+    match /emailIndex/{email} {
+      allow read: if isTeacher() || (isSchoolUser() && userEmail() == email);
+      allow write: if isTeacher();
+    }
+
+    // One-time Student ID link requests submitted by unmatched @patelhs.org students
+    match /joinRequests/{email} {
+      allow read, delete: if isTeacher() || (isSchoolUser() && userEmail() == email);
+      allow create, update: if isSchoolUser() &&
+        userEmail() == email &&
+        request.resource.data.email == email &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.studentId is string &&
+        request.resource.data.studentId.size() >= 4 &&
+        request.resource.data.studentId.size() <= 20;
+    }
+
+    // Future classroom app data scoped by course enrollment + student ownership
+    match /courseData/{courseId}/submissions/{docId} {
+      allow read: if isTeacher() || (
+        hasCourseAccess(courseId) &&
+        resource.data.studentEmail == userEmail()
+      );
+      allow create, update: if isTeacher() || (
+        hasCourseAccess(courseId) &&
+        request.resource.data.studentEmail == userEmail()
+      );
+      allow delete: if isTeacher();
+    }
+  }
+}

@@ -1,0 +1,74 @@
+:root {
+  /* Earthy Neutral Palette */
+  --bg-canvas: #f7f5f0;
+  --bg-surface: #fcfbf8;
+  --bg-subtle: #efece4;
+  --border: #ddd7cb;
+  --border-strong: #c9c0b1;
+
+  --ink-primary: #23201c;
+  --ink-secondary: #5e584f;
+  --ink-muted: #7c756b;
+
+  --accent-neutral: #3a342b;
+  --accent-neutral-hover: #26221c;
+
+  /* Typography */
+  --font-serif: 'Newsreader', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    sans-serif;
+
+  /* Radii & Shadows (lightweight for Chromebooks, no blur filters) */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-xs: 0 1px 2px rgba(35, 32, 28, 0.05);
+  --shadow-sm: 0 2px 6px rgba(35, 32, 28, 0.06), 0 1px 2px rgba(35, 32, 28, 0.04);
+  --shadow-md: 0 6px 16px rgba(35, 32, 28, 0.08), 0 2px 4px rgba(35, 32, 28, 0.04);
+
+  /* Layout metrics */
+  --navbar-height: 56px;
+  --appshell-bar-height: 40px;
+  --container-max: 1180px;
+
+  /* Default course tokens (neutral fallback) */
+  --course-accent: #3a342b;
+  --course-accent-hover: #26221c;
+  --course-tint: #efece4;
+  --course-border: #c9c0b1;
+  --course-ink: #23201c;
+}
+
+/* Course Theme Scopes */
+[data-course='calc-ab'] {
+  --course-accent: #5e4378;
+  --course-accent-hover: #4d3564;
+  --course-tint: #f3eef7;
+  --course-border: #d7cbe3;
+  --course-ink: #3f2a54;
+}
+
+[data-course='precalc'] {
+  --course-accent: #9e3a33;
+  --course-accent-hover: #842e28;
+  --course-tint: #f9efef;
+  --course-border: #e4c5c3;
+  --course-ink: #6e231e;
+}
+
+[data-course='calc-bc'] {
+  --course-accent: #4a6b57;
+  --course-accent-hover: #3b5746;
+  --course-tint: #eef4f0;
+  --course-border: #c5d8cc;
+  --course-ink: #2e4738;
+}
+
+[data-course='aice-ts'] {
+  --course-accent: #355c7d;
+  --course-accent-hover: #294a66;
+  --course-tint: #edf3f8;
+  --course-border: #c2d4e4;
+  --course-ink: #213c54;
+}
