@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useMatch, useParams } from 'react-router-dom';
 import { useAuth } from './firebase/AuthContext.jsx';
 import { COURSES_BY_ID } from './config/courses.js';
 import { appInCourse, APPS_BY_ID } from './config/appRegistry.js';
@@ -28,25 +28,41 @@ function AppRouteView() {
 
   const AppComponent = app.component;
 
+  const content = (
+    <Suspense
+      fallback={
+        <div className="page-container">
+          <div className="app-panel">
+            <div className="empty-state">Loading {app.title}…</div>
+          </div>
+        </div>
+      }
+    >
+      <AppComponent courseId={course.id} course={course} />
+    </Suspense>
+  );
+
+  if (app.immersive) {
+    return content;
+  }
+
   return (
     <AppShell course={course} app={app} fullBleed={Boolean(app.fullBleed)}>
-      <Suspense
-        fallback={
-          <div className="page-container">
-            <div className="app-panel">
-              <div className="empty-state">Loading {app.title}…</div>
-            </div>
-          </div>
-        }
-      >
-        <AppComponent courseId={course.id} course={course} />
-      </Suspense>
+      {content}
     </AppShell>
   );
 }
 
 export default function App() {
-  const { user, authLoading, dbError, isTeacher, isMatchedStudent } = useAuth();
+  const {
+    user,
+    authLoading,
+    dbError,
+    isTeacher,
+    isMatchedStudent,
+    canAccessCourse,
+  } = useAuth();
+  const routeMatch = useMatch('/course/:courseId/:appId');
 
   if (authLoading) {
     return (
@@ -71,10 +87,23 @@ export default function App() {
     );
   }
 
+  const matchedCourse = routeMatch
+    ? COURSES_BY_ID[routeMatch.params.courseId]
+    : null;
+  const matchedApp = routeMatch ? APPS_BY_ID[routeMatch.params.appId] : null;
+  const isImmersiveRoute = Boolean(
+    matchedCourse &&
+      matchedApp &&
+      matchedApp.immersive &&
+      matchedApp.component &&
+      appInCourse(matchedApp, matchedCourse.id) &&
+      canAccessCourse(matchedCourse.id)
+  );
+
   return (
     <>
-      <Navbar />
-      {dbError && (
+      {!isImmersiveRoute && <Navbar />}
+      {!isImmersiveRoute && dbError && (
         <div className="page-container" style={{ paddingBottom: 0 }}>
           <div className="roster-feedback is-error" role="alert">
             {dbError}

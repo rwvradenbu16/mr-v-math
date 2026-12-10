@@ -18,6 +18,7 @@ export const APPS = [
       { courseId: 'calc-bc', unitId: 'bc-u8' },
     ],
     fullBleed: true,
+    immersive: true,
     status: 'ready',
     description:
       'A ten-waypoint guided walk through area between curves, cross-sections, disks, and washers.',

@@ -14,7 +14,8 @@
   --hj-sans: 'Inter', system-ui, -apple-system, sans-serif;
 
   position: relative;
-  min-height: calc(100vh - var(--navbar-height) - var(--appshell-bar-height));
+  min-height: 100vh;
+  width: 100%;
   overflow-x: hidden;
   font-family: var(--hj-sans);
   font-size: 17px;
@@ -50,7 +51,7 @@
 .hj-stage {
   position: relative;
   z-index: 2;
-  min-height: calc(100vh - var(--navbar-height) - var(--appshell-bar-height));
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
@@ -59,10 +60,16 @@
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
   padding: 12px 24px 4px;
   color: var(--hj-chrome);
   transition: color 1.6s ease;
+}
+
+.hj-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .hj-brand {
@@ -159,11 +166,34 @@
   background: rgba(255, 255, 255, 0.28);
 }
 
+.hj-icon-chip {
+  color: var(--hj-chrome);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  width: 34px;
+  height: 34px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  transition: background-color 0.25s ease, color 1.4s ease;
+}
+
+.hj-icon-chip:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.hj-icon-chip svg {
+  width: 16px;
+  height: 16px;
+}
+
 .hj-save-pill {
   font-size: 0.78rem;
   font-weight: 500;
   opacity: 0.85;
-  padding: 2px 8px;
+  padding: 2px 6px;
 }
 
 /* Main Card */
@@ -240,28 +270,36 @@
   color: var(--hj-primary);
 }
 
-.hj-input {
+.hj-math-field {
   flex: 1 1 260px;
-  min-height: 48px;
+  min-height: 52px;
   background: #ffffff;
   border: 1px solid var(--hj-secondary);
   border-radius: 10px;
   padding: 8px 14px;
-  font-size: 1.05rem;
+  font-size: 1.28rem;
   color: var(--hj-text);
+  display: flex;
+  align-items: center;
+  --caret-color: var(--hj-primary);
+  --selection-background-color: rgba(196, 214, 176, 0.45);
 }
 
-.hj-input:focus {
+.hj-math-field:focus-within {
   outline: none;
   border-color: var(--hj-primary);
   box-shadow: 0 0 0 3px rgba(74, 124, 89, 0.2);
 }
 
+.hj-math-field::part(virtual-keyboard-toggle),
+.hj-math-field::part(menu-toggle) {
+  display: none;
+}
+
 .hj-toolbar-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
   margin-top: 10px;
 }
@@ -269,7 +307,7 @@
 .hj-symbol-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -278,23 +316,14 @@
   background: #ffffff;
   color: var(--hj-primary-hover);
   border-radius: 8px;
-  padding: 4px 10px;
-  font-size: 0.85rem;
+  padding: 5px 14px;
+  font-size: 0.96rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .hj-symbol-btn:hover {
   background: rgba(196, 214, 176, 0.35);
-}
-
-.hj-preview-pill {
-  font-size: 0.9rem;
-  color: var(--hj-ink-soft);
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(136, 160, 124, 0.45);
-  border-radius: 8px;
-  padding: 4px 12px;
 }
 
 .hj-help {
@@ -392,6 +421,14 @@
   background-color: #ffffff;
 }
 
+.hj-explanation-svg text {
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  font-family: var(--hj-sans);
+}
+
 .hj-continue {
   display: flex;
   flex-wrap: wrap;
@@ -418,7 +455,7 @@
   color: var(--hj-primary-hover);
 }
 
-/* Opening Veil (scoped over .hj-root) */
+/* Opening Veil (full viewport) */
 .hj-veil {
   position: absolute;
   inset: 0;
@@ -436,6 +473,14 @@
       transparent 62%
     ),
     linear-gradient(#152131, #2e4456 55%, #6b7d76);
+}
+
+.hj-veil-exit {
+  position: absolute;
+  top: 18px;
+  left: 24px;
+  color: #f2ecdf;
+  border-color: rgba(242, 236, 223, 0.55);
 }
 
 .hj-veil-title {

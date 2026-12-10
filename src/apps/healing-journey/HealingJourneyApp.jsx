@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../firebase/AuthContext.jsx';
-import MathTex from '../../components/MathTex.jsx';
+import MathInput from '../../components/MathInput.jsx';
 import MathText from '../../components/MathText.jsx';
 import {
   GOOD_MESSAGES,
@@ -12,7 +13,7 @@ import {
   SOFT_MESSAGES,
 } from './journeyData.js';
 import { getFigureSvg } from './figures.js';
-import { evaluateMathExpr, exprToLatex } from './mathEval.js';
+import { evaluateAnswerInput } from './mathEval.js';
 import {
   buildInitialWaypoints,
   fetchCourseJourneyProgress,
@@ -57,60 +58,103 @@ function buildTrailPoints() {
 
 const TRAIL_GEOMETRY = buildTrailPoints();
 
+function requestAppFullscreen() {
+  const el = document.documentElement;
+  const fn =
+    el.requestFullscreen ||
+    el.webkitRequestFullscreen ||
+    el.mozRequestFullScreen;
+  if (fn) {
+    try {
+      const res = fn.call(el);
+      if (res && typeof res.catch === 'function') {
+        res.catch(() => {});
+      }
+    } catch {
+      // Ignore if fullscreen is blocked by device/browser policy
+    }
+  }
+}
+
+function exitAppFullscreen() {
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) return;
+  const fn = document.exitFullscreen || document.webkitExitFullscreen;
+  if (fn) {
+    try {
+      const res = fn.call(document);
+      if (res && typeof res.catch === 'function') {
+        res.catch(() => {});
+      }
+    } catch {
+      // Ignore fullscreen exit errors
+    }
+  }
+}
+
 export default function HealingJourneyApp({ courseId, course }) {
+  const navigate = useNavigate();
   const { user, studentRecord, isTeacher } = useAuth();
   const [entered, setEntered] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(true);
-  const [saveState, setSaveState] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
+  const [saveState, setSaveState] = useState('idle');
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [scene, setScene] = useState(0);
   const [maxScene, setMaxScene] = useState(0);
   const [waypoints, setWaypoints] = useState(buildInitialWaypoints);
 
-  // Crossfade sky layers
   const [skyBg, setSkyBg] = useState(() => [
     getLookForScene(0).bg,
     getLookForScene(0).bg,
   ]);
   const [activeSkyLayer, setActiveSkyLayer] = useState(0);
 
-  // Chromebook-friendly motion toggle
   const [motionEnabled, setMotionEnabled] = useState(() => {
     if (typeof window === 'undefined') return true;
     return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
-  // Waypoint interaction state
   const [answerText, setAnswerText] = useState('');
   const [feedback, setFeedback] = useState(null);
   const [showHint, setShowHint] = useState(false);
   const [showPath, setShowPath] = useState(false);
 
-  // Smooth transition overlay
   const [transitionTarget, setTransitionTarget] = useState(null);
 
-  // Breathe modal
   const [breatheOpen, setBreatheOpen] = useState(false);
   const [breatheWord, setBreatheWord] = useState('Breathe in');
   const [breatheScale, setBreatheScale] = useState(0.55);
   const [breatheDuration, setBreatheDuration] = useState(0);
 
-  // Teacher progress panel
   const [progressOpen, setProgressOpen] = useState(false);
   const [progressRows, setProgressRows] = useState([]);
   const [progressLoading, setProgressLoading] = useState(false);
   const [progressError, setProgressError] = useState('');
 
-  const inputRef = useRef(null);
+  const mathInputRef = useRef(null);
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
 
   const preEvaluatedAnswers = useMemo(
-    () => QUESTIONS.map((q) => evaluateMathExpr(q.answerExpr)),
+    () => QUESTIONS.map((q) => evaluateAnswerInput(q.answerExpr)),
     []
   );
 
-  // Load saved Firestore progress once on mount
+  useEffect(() => {
+    const syncFs = () => {
+      setIsFullscreen(
+        Boolean(document.fullscreenElement || document.webkitFullscreenElement)
+      );
+    };
+    syncFs();
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFs);
+      document.removeEventListener('webkitfullscreenchange', syncFs);
+    };
+  }, []);
+
   useEffect(() => {
     let active = true;
     async function init() {
@@ -159,7 +203,6 @@ export default function HealingJourneyApp({ courseId, course }) {
 
   const currentLook = getLookForScene(scene);
 
-  // Crossfade living sky when scene changes
   useEffect(() => {
     const targetBg = getLookForScene(scene).bg;
     setActiveSkyLayer((prev) => {
@@ -173,7 +216,7 @@ export default function HealingJourneyApp({ courseId, course }) {
     });
   }, [scene]);
 
-  // Chromebook-throttled ambient particle canvas (30fps cap, dpr=1, ~45% particle density, pauses when hidden)
+  // Chromebook-throttled ambient particle canvas (30fps cap, dpr=1, ~45% particle density)
   useEffect(() => {
     const cv = canvasRef.current;
     const root = containerRef.current;
@@ -202,7 +245,10 @@ export default function HealingJourneyApp({ courseId, course }) {
 
     const pType = currentLook.particle || 'motes';
     const pTint = currentLook.tint || '255,240,210';
-    const scaleFactor = Math.min(1.2, Math.max(0.5, (width * height) / (1280 * 800)));
+    const scaleFactor = Math.min(
+      1.2,
+      Math.max(0.5, (width * height) / (1280 * 800))
+    );
     const count = Math.round((BASE[pType] || 20) * scaleFactor);
     const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -281,7 +327,7 @@ export default function HealingJourneyApp({ courseId, course }) {
       rafId = requestAnimationFrame(drawFrame);
       if (document.hidden) return;
       const elapsed = now - lastDraw;
-      if (elapsed < 33) return; // 30fps cap for low-end Chromebooks
+      if (elapsed < 33) return;
       const dt = Math.min(0.08, elapsed / 1000);
       lastDraw = now;
       t += dt;
@@ -399,29 +445,25 @@ export default function HealingJourneyApp({ courseId, course }) {
     };
   }, [currentLook.particle, currentLook.tint, motionEnabled]);
 
-  // Reset per-scene transient UI when changing scenes
-  const syncSceneUi = useCallback(
-    (targetScene, currentWaypoints) => {
-      setShowHint(false);
-      setShowPath(false);
-      if (targetScene >= 1 && targetScene <= NUM_QUESTIONS) {
-        const st = currentWaypoints[targetScene - 1];
-        setAnswerText(st?.lastAnswer || '');
-        if (st?.solved) {
-          setFeedback({
-            kind: 'good',
-            msg: 'Solved earlier. Try it again if you like, or keep walking.',
-          });
-        } else {
-          setFeedback(null);
-        }
+  const syncSceneUi = useCallback((targetScene, currentWaypoints) => {
+    setShowHint(false);
+    setShowPath(false);
+    if (targetScene >= 1 && targetScene <= NUM_QUESTIONS) {
+      const st = currentWaypoints[targetScene - 1];
+      setAnswerText(st?.lastAnswer || '');
+      if (st?.solved) {
+        setFeedback({
+          kind: 'good',
+          msg: 'Solved earlier. Try it again if you like, or keep walking.',
+        });
       } else {
-        setAnswerText('');
         setFeedback(null);
       }
-    },
-    []
-  );
+    } else {
+      setAnswerText('');
+      setFeedback(null);
+    }
+  }, []);
 
   const goToScene = useCallback(
     (targetScene, { save = true } = {}) => {
@@ -436,7 +478,6 @@ export default function HealingJourneyApp({ courseId, course }) {
     [maxScene, waypoints, syncSceneUi, persistProgress]
   );
 
-  // Transition overlay handler
   const startAdvance = useCallback(() => {
     if (scene >= LAST_SCENE) return;
     const nextScene = scene + 1;
@@ -464,7 +505,6 @@ export default function HealingJourneyApp({ courseId, course }) {
     goToScene(target);
   }, [transitionTarget, goToScene]);
 
-  // Breathe cycle timer
   useEffect(() => {
     if (!breatheOpen) return;
     let timerId = null;
@@ -497,7 +537,6 @@ export default function HealingJourneyApp({ courseId, course }) {
     };
   }, [breatheOpen]);
 
-  // Escape closes modals / transitions
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
@@ -509,94 +548,103 @@ export default function HealingJourneyApp({ courseId, course }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [progressOpen, breatheOpen, transitionTarget, finishTransitionNow]);
 
-  const insertToken = (token, cursorOffset = 0) => {
-    const el = inputRef.current;
-    if (!el) {
-      setAnswerText((prev) => prev + token);
-      return;
-    }
-    const start = el.selectionStart ?? answerText.length;
-    const end = el.selectionEnd ?? answerText.length;
-    const nextVal =
-      answerText.slice(0, start) + token + answerText.slice(end);
-    setAnswerText(nextVal);
-    requestAnimationFrame(() => {
-      el.focus();
-      const pos = start + token.length + cursorOffset;
-      el.setSelectionRange(pos, pos);
-    });
-  };
+  const submitAnswer = useCallback(
+    (rawOverride) => {
+      const qIdx = scene - 1;
+      const q = QUESTIONS[qIdx];
+      if (!q) return;
+
+      const rawValue = typeof rawOverride === 'string' ? rawOverride : answerText;
+      const trimmed = rawValue.trim();
+      if (!trimmed) {
+        setFeedback({ kind: 'soft', msg: 'Enter a value first.' });
+        return;
+      }
+
+      const val = evaluateAnswerInput(trimmed);
+      if (!Number.isFinite(val)) {
+        setFeedback({
+          kind: 'soft',
+          msg: 'That expression could not be read. Try a simpler form like 32/3 or 8π.',
+        });
+        return;
+      }
+
+      const expected = preEvaluatedAnswers[qIdx];
+      const diff = Math.abs(val - expected);
+
+      const nextWaypoints = waypoints.map((wp, i) => {
+        if (i !== qIdx) return wp;
+        const attempts = wp.attempts + 1;
+        if (diff <= q.tolerance) {
+          return {
+            ...wp,
+            attempts,
+            solved: true,
+            independent: wp.solved ? wp.independent : !wp.revealed,
+            lastAnswer: trimmed,
+          };
+        }
+        return { ...wp, attempts, lastAnswer: trimmed };
+      });
+
+      setWaypoints(nextWaypoints);
+      persistProgress(scene, maxScene, nextWaypoints);
+
+      if (diff <= q.tolerance) {
+        setFeedback({
+          kind: 'good',
+          msg: GOOD_MESSAGES[Math.floor(Math.random() * GOOD_MESSAGES.length)],
+        });
+        setShowPath(true);
+      } else if (diff <= Math.max(0.02, 10 * q.tolerance)) {
+        setFeedback({
+          kind: 'near',
+          msg: 'So close you can see the summit. AP answers need three correct decimal places, so check your rounding.',
+        });
+      } else {
+        setFeedback({
+          kind: 'soft',
+          msg: SOFT_MESSAGES[Math.floor(Math.random() * SOFT_MESSAGES.length)],
+        });
+      }
+    },
+    [scene, answerText, preEvaluatedAnswers, waypoints, maxScene, persistProgress]
+  );
 
   const handleCheck = (e) => {
     e.preventDefault();
-    const qIdx = scene - 1;
-    const q = QUESTIONS[qIdx];
-    const trimmed = answerText.trim();
-    if (!trimmed) {
-      setFeedback({ kind: 'soft', msg: 'Enter a value first.' });
-      return;
-    }
-
-    const val = evaluateMathExpr(trimmed);
-    if (!Number.isFinite(val)) {
-      setFeedback({
-        kind: 'soft',
-        msg: 'That expression could not be read. Try a form like 32/3, 8*pi, or 256*sqrt(3)/3.',
-      });
-      return;
-    }
-
-    const expected = preEvaluatedAnswers[qIdx];
-    const diff = Math.abs(val - expected);
-
-    const nextWaypoints = waypoints.map((wp, i) => {
-      if (i !== qIdx) return wp;
-      const attempts = wp.attempts + 1;
-      if (diff <= q.tolerance) {
-        return {
-          ...wp,
-          attempts,
-          solved: true,
-          independent: wp.solved ? wp.independent : !wp.revealed,
-          lastAnswer: trimmed,
-        };
-      }
-      return { ...wp, attempts, lastAnswer: trimmed };
-    });
-
-    setWaypoints(nextWaypoints);
-    persistProgress(scene, maxScene, nextWaypoints);
-
-    if (diff <= q.tolerance) {
-      setFeedback({
-        kind: 'good',
-        msg: GOOD_MESSAGES[Math.floor(Math.random() * GOOD_MESSAGES.length)],
-      });
-      setShowPath(true);
-    } else if (diff <= Math.max(0.02, 10 * q.tolerance)) {
-      setFeedback({
-        kind: 'near',
-        msg: 'So close you can see the summit. AP answers need three correct decimal places, so check your rounding.',
-      });
-    } else {
-      setFeedback({
-        kind: 'soft',
-        msg: SOFT_MESSAGES[Math.floor(Math.random() * SOFT_MESSAGES.length)],
-      });
-    }
+    submitAnswer();
   };
 
   const handleTogglePath = () => {
     const qIdx = scene - 1;
     const nextOpen = !showPath;
     setShowPath(nextOpen);
-    if (nextOpen && qIdx >= 0 && !waypoints[qIdx].solved && !waypoints[qIdx].revealed) {
+    if (
+      nextOpen &&
+      qIdx >= 0 &&
+      !waypoints[qIdx].solved &&
+      !waypoints[qIdx].revealed
+    ) {
       const nextWaypoints = waypoints.map((wp, i) =>
         i === qIdx ? { ...wp, revealed: true } : wp
       );
       setWaypoints(nextWaypoints);
       persistProgress(scene, maxScene, nextWaypoints);
     }
+  };
+
+  const handleExitApp = () => {
+    exitAppFullscreen();
+    navigate(`/course/${courseId}`);
+  };
+
+  const handleEnterTrail = (targetScene) => {
+    requestAppFullscreen();
+    syncSceneUi(targetScene, waypoints);
+    setScene(targetScene);
+    setEntered(true);
   };
 
   const openTeacherProgress = async () => {
@@ -620,7 +668,6 @@ export default function HealingJourneyApp({ courseId, course }) {
     scene >= 1 && scene <= NUM_QUESTIONS ? QUESTIONS[scene - 1] : null;
   const currentState =
     scene >= 1 && scene <= NUM_QUESTIONS ? waypoints[scene - 1] : null;
-  const previewLatex = useMemo(() => exprToLatex(answerText), [answerText]);
   const figureHtml = useMemo(
     () => (currentQuestion ? getFigureSvg(currentQuestion.figure) : ''),
     [currentQuestion]
@@ -656,6 +703,13 @@ export default function HealingJourneyApp({ courseId, course }) {
       {/* Opening Veil */}
       {!entered && (
         <div className="hj-veil">
+          <button
+            type="button"
+            className="hj-chip hj-veil-exit"
+            onClick={handleExitApp}
+          >
+            ← Back to {course?.shortName || 'Course'}
+          </button>
           <h1 className="hj-veil-title">{JOURNEY_TITLE}</h1>
           <p className="hj-veil-sub">
             A quiet walk through Unit 8 of {course?.name || 'AP Calculus'}
@@ -665,10 +719,7 @@ export default function HealingJourneyApp({ courseId, course }) {
               type="button"
               className="hj-veil-btn"
               disabled={loadingProgress}
-              onClick={() => {
-                syncSceneUi(scene, waypoints);
-                setEntered(true);
-              }}
+              onClick={() => handleEnterTrail(scene)}
             >
               {loadingProgress
                 ? 'Gathering the trail…'
@@ -682,11 +733,7 @@ export default function HealingJourneyApp({ courseId, course }) {
               <button
                 type="button"
                 className="hj-veil-btn"
-                onClick={() => {
-                  syncSceneUi(0, waypoints);
-                  setScene(0);
-                  setEntered(true);
-                }}
+                onClick={() => handleEnterTrail(0)}
               >
                 Start at trailhead
               </button>
@@ -701,15 +748,24 @@ export default function HealingJourneyApp({ courseId, course }) {
       {/* Main Journey Shell */}
       <div className="hj-stage">
         <header className="hj-chrome">
-          <div className="hj-brand">Area &amp; Volume</div>
+          <div className="hj-brand-group">
+            <button
+              type="button"
+              className="hj-chip"
+              onClick={handleExitApp}
+              title={`Return to ${course?.name || 'course'}`}
+            >
+              ← Exit
+            </button>
+            <div className="hj-brand">Area &amp; Volume</div>
+          </div>
 
           <nav className="hj-trail" aria-label="Trail map">
             <svg viewBox="0 0 1000 56" preserveAspectRatio="none">
               <path className="hj-trail-path" d={TRAIL_GEOMETRY.pathD} />
               {TRAIL_GEOMETRY.pts.map((pt, i) => {
                 const isEnd = i === 0 || i === SCENES.length - 1;
-                const isLocked =
-                  i === LAST_SCENE && maxScene < NUM_QUESTIONS;
+                const isLocked = i === LAST_SCENE && maxScene < NUM_QUESTIONS;
                 const isSolved =
                   i >= 1 && i <= NUM_QUESTIONS && waypoints[i - 1].solved;
                 const isReached = i <= maxScene;
@@ -737,10 +793,7 @@ export default function HealingJourneyApp({ courseId, course }) {
                       if (!isLocked && i !== scene) goToScene(i);
                     }}
                     onKeyDown={(e) => {
-                      if (
-                        !isLocked &&
-                        (e.key === 'Enter' || e.key === ' ')
-                      ) {
+                      if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
                         e.preventDefault();
                         if (i !== scene) goToScene(i);
                       }
@@ -760,10 +813,7 @@ export default function HealingJourneyApp({ courseId, course }) {
                       r={r}
                     />
                     {!isEnd && (
-                      <text
-                        x={pt[0].toFixed(1)}
-                        y={(pt[1] + 23).toFixed(1)}
-                      >
+                      <text x={pt[0].toFixed(1)} y={(pt[1] + 23).toFixed(1)}>
                         {i}
                       </text>
                     )}
@@ -804,6 +854,39 @@ export default function HealingJourneyApp({ courseId, course }) {
                 Student Progress
               </button>
             )}
+            <button
+              type="button"
+              className="hj-icon-chip"
+              onClick={() =>
+                isFullscreen ? exitAppFullscreen() : requestAppFullscreen()
+              }
+              aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
+              title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+            >
+              {isFullscreen ? (
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
+                </svg>
+              ) : (
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+                </svg>
+              )}
+            </button>
           </div>
         </header>
 
@@ -819,13 +902,11 @@ export default function HealingJourneyApp({ courseId, course }) {
                     <MathText text={currentSceneObj.line} />
                   </p>
                 )}
-                {currentSceneObj.body
-                  .split(/\n\s*\n/)
-                  .map((para, idx) => (
-                    <p key={idx}>
-                      <MathText text={para.trim()} />
-                    </p>
-                  ))}
+                {currentSceneObj.body.split(/\n\s*\n/).map((para, idx) => (
+                  <p key={idx}>
+                    <MathText text={para.trim()} />
+                  </p>
+                ))}
                 <div className="hj-continue">
                   <button
                     type="button"
@@ -861,17 +942,17 @@ export default function HealingJourneyApp({ courseId, course }) {
                 </div>
 
                 <form className="hj-answer-form" onSubmit={handleCheck}>
-                  <label htmlFor="hj-answer-input" className="hj-answer-label">
+                  <label htmlFor="hj-math-answer" className="hj-answer-label">
                     Your answer
                   </label>
-                  <input
-                    ref={inputRef}
-                    id="hj-answer-input"
-                    type="text"
-                    className="hj-input"
-                    placeholder="e.g. 32/3, 8*pi, 256*sqrt(3)/3, or 11.833"
+                  <MathInput
+                    ref={mathInputRef}
+                    className="hj-math-field"
                     value={answerText}
-                    onChange={(e) => setAnswerText(e.target.value)}
+                    onChange={setAnswerText}
+                    onSubmit={submitAnswer}
+                    placeholder="Type fraction, expression, or decimal…"
+                    ariaLabel="Your answer"
                   />
                   <button type="submit" className="hj-btn">
                     Reflect &amp; check
@@ -887,51 +968,26 @@ export default function HealingJourneyApp({ courseId, course }) {
                     <button
                       type="button"
                       className="hj-symbol-btn"
-                      onClick={() => insertToken('pi')}
+                      onClick={() => mathInputRef.current?.insertLatex('\\pi')}
                     >
                       π
                     </button>
                     <button
                       type="button"
                       className="hj-symbol-btn"
-                      onClick={() => insertToken('sqrt()', -1)}
+                      onClick={() =>
+                        mathInputRef.current?.insertLatex('\\sqrt{#0}')
+                      }
                     >
-                      √( )
-                    </button>
-                    <button
-                      type="button"
-                      className="hj-symbol-btn"
-                      onClick={() => insertToken('/')}
-                    >
-                      /
-                    </button>
-                    <button
-                      type="button"
-                      className="hj-symbol-btn"
-                      onClick={() => insertToken('ln()', -1)}
-                    >
-                      ln( )
-                    </button>
-                    <button
-                      type="button"
-                      className="hj-symbol-btn"
-                      onClick={() => insertToken('^')}
-                    >
-                      ^
+                      √
                     </button>
                   </div>
-
-                  {previewLatex && (
-                    <div className="hj-preview-pill">
-                      Preview: <MathTex tex={previewLatex} />
-                    </div>
-                  )}
                 </div>
 
                 <p className="hj-help">
-                  Exact answers work (<code>32/3</code>, <code>8*pi</code>,{' '}
-                  <code>256*sqrt(3)/3</code>, <code>pi*(4/5 + 2*ln(5))</code>),
-                  or a decimal accurate to three places.
+                  Type <code>/</code> for fractions, <code>^</code> for powers,{' '}
+                  <code>pi</code> for π, <code>sqrt</code> for √, or a decimal
+                  accurate to three places.
                 </p>
 
                 {feedback && (
@@ -987,9 +1043,7 @@ export default function HealingJourneyApp({ courseId, course }) {
                       <MathText text={currentQuestion.explanation} />
                     </div>
                     {figureHtml && (
-                      <div
-                        dangerouslySetInnerHTML={{ __html: figureHtml }}
-                      />
+                      <div dangerouslySetInnerHTML={{ __html: figureHtml }} />
                     )}
                   </div>
                 )}
@@ -1108,7 +1162,10 @@ export default function HealingJourneyApp({ courseId, course }) {
           <button
             type="button"
             className="hj-chip"
-            style={{ color: '#f2ecdf', borderColor: 'rgba(242,236,223,0.65)' }}
+            style={{
+              color: '#f2ecdf',
+              borderColor: 'rgba(242,236,223,0.65)',
+            }}
             onClick={() => setBreatheOpen(false)}
           >
             Return to the trail

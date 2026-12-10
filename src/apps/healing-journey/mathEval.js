@@ -50,7 +50,10 @@ function tokenize(raw) {
       }
       if (i < s.length && (s[i] === 'e' || s[i] === 'E')) {
         const next = s[i + 1];
-        if (/[0-9]/.test(next) || ((next === '+' || next === '-') && /[0-9]/.test(s[i + 2]))) {
+        if (
+          /[0-9]/.test(next) ||
+          ((next === '+' || next === '-') && /[0-9]/.test(s[i + 2]))
+        ) {
           numStr += s[i++];
           if (s[i] === '+' || s[i] === '-') numStr += s[i++];
           while (i < s.length && /[0-9]/.test(s[i])) {
@@ -70,7 +73,6 @@ function tokenize(raw) {
         ident += s[i++];
       }
       const lower = ident.toLowerCase();
-      // Support shorthand like sqrt3 -> sqrt(3)
       const sqrtMatch = lower.match(/^sqrt([0-9]+(?:\.[0-9]+)?)$/);
       if (sqrtMatch) {
         tokens.push({ type: 'ident', value: 'sqrt' });
@@ -228,7 +230,6 @@ export function evaluateMathExpr(raw) {
             }
             return fn(arg);
           }
-          // Allow bare √3 or sqrt 3
           return fn(parsePrimary());
         }
         throw new Error(`Unknown symbol "${tok.value}"`);
@@ -246,45 +247,97 @@ export function evaluateMathExpr(raw) {
 }
 
 /**
- * Formats student input into readable LaTeX for live MathJax STIX Two preview.
+ * Converts LaTeX output from MathLive into expression syntax for evaluateMathExpr.
  */
-export function exprToLatex(raw) {
-  let s = normalizeInput(raw).trim();
-  if (!s) return '';
+export function latexToExpr(src) {
+  const cleaned = String(src || '')
+    .replace(/\\placeholder\{[^}]*\}/g, '')
+    .replace(/\\left|\\right/g, '')
+    .replace(/\\operatorname\{([^}]+)\}/g, '\\$1')
+    .replace(/\\cdot|\\times/g, '*')
+    .replace(/\\div/g, '/')
+    .replace(/\\pi/g, ' (pi) ')
+    .replace(/\\log_\{10\}/g, ' log10 ')
+    .replace(/\\ln/g, ' ln ')
+    .replace(/\\log/g, ' log ')
+    .replace(/\\[ ,;:!]/g, ' ');
 
-  // Convert sqrt(...) recursively to \sqrt{...}
-  let guard = 0;
-  while (/\bsqrt\s*\(/i.test(s) && guard++ < 12) {
-    const idx = s.search(/\bsqrt\s*\(/i);
-    const openIdx = s.indexOf('(', idx);
-    let depth = 0;
-    let closeIdx = -1;
-    for (let i = openIdx; i < s.length; i++) {
-      if (s[i] === '(') depth++;
-      else if (s[i] === ')' && --depth === 0) {
-        closeIdx = i;
-        break;
+  function convert(s) {
+    let out = '';
+    let i = 0;
+
+    const readGroup = () => {
+      while (s[i] === ' ') i++;
+      if (s[i] !== '{') {
+        const ch = s[i] || '';
+        i++;
+        return ch;
+      }
+      let depth = 0;
+      const start = i;
+      for (; i < s.length; i++) {
+        if (s[i] === '{') depth++;
+        else if (s[i] === '}' && --depth === 0) {
+          i++;
+          return s.slice(start + 1, i - 1);
+        }
+      }
+      throw new Error('Unbalanced braces');
+    };
+
+    while (i < s.length) {
+      if (s.startsWith('\\frac', i)) {
+        i += 5;
+        const num = readGroup();
+        const den = readGroup();
+        out += ` ((${convert(num)})/(${convert(den)})) `;
+      } else if (s.startsWith('\\sqrt', i)) {
+        i += 5;
+        let n = null;
+        while (s[i] === ' ') i++;
+        if (s[i] === '[') {
+          const closeBracket = s.indexOf(']', i);
+          if (closeBracket !== -1) {
+            n = s.slice(i + 1, closeBracket);
+            i = closeBracket + 1;
+          }
+        }
+        const inner = readGroup();
+        out += n
+          ? ` ((${convert(inner)})^(1/(${convert(n)}))) `
+          : ` sqrt(${convert(inner)}) `;
+      } else if (s[i] === '{') {
+        out += `(${convert(readGroup())})`;
+      } else if (s[i] === '\\') {
+        const m = /^\\([a-zA-Z]+)/.exec(s.slice(i));
+        if (m) {
+          out += ` ${m[1]} `;
+          i += m[0].length;
+        } else {
+          i += 2;
+        }
+      } else {
+        out += s[i++];
       }
     }
-    if (closeIdx === -1) break;
-    const inner = s.slice(openIdx + 1, closeIdx);
-    s = `${s.slice(0, idx)}\\sqrt{${inner}}${s.slice(closeIdx + 1)}`;
+    return out;
   }
 
-  s = s
-    .replace(/\bpi\b/gi, '\\pi ')
-    .replace(/\bln\b/gi, '\\ln')
-    .replace(/\blog10\b/gi, '\\log_{10}')
-    .replace(/\blog\b/gi, '\\ln')
-    .replace(/\*/g, ' \\cdot ');
-
-  // Convert simple single-term fractions like 32/3 or 8\pi/3 when no parens wrap '/'
-  if (!s.includes('(') && !s.includes(')')) {
-    const slashParts = s.split('/');
-    if (slashParts.length === 2 && slashParts[0].trim() && slashParts[1].trim()) {
-      s = `\\frac{${slashParts[0].trim()}}{${slashParts[1].trim()}}`;
-    }
+  try {
+    return convert(cleaned);
+  } catch {
+    return '';
   }
+}
 
-  return s;
+/**
+ * Evaluates either plain math expressions or MathLive LaTeX strings.
+ */
+export function evaluateAnswerInput(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return NaN;
+  if (s.includes('\\') || s.includes('{')) {
+    return evaluateMathExpr(latexToExpr(s));
+  }
+  return evaluateMathExpr(s);
 }
