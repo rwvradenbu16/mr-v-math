@@ -23,7 +23,7 @@ const MathInput = forwardRef(function MathInput(
     value = '',
     onChange,
     onSubmit,
-    placeholder = 'Type fraction, expression, or decimal…',
+    placeholder = '',
     className = '',
     ariaLabel = 'Math answer',
   },

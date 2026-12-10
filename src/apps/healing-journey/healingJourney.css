@@ -413,7 +413,7 @@
 
 .hj-feedback {
   min-height: 1.5em;
-  margin: 16px 0 8px;
+  margin: 14px 0 0;
   font-weight: 600;
 }
 
@@ -431,6 +431,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  margin-top: 14px;
 }
 
 .hj-box {

@@ -982,7 +982,7 @@ export default function HealingJourneyApp({ courseId, course }) {
                     value={answerText}
                     onChange={setAnswerText}
                     onSubmit={submitAnswer}
-                    placeholder="Type fraction, expression, or decimal…"
+                    placeholder=""
                     ariaLabel="Your answer"
                   />
                   <button type="submit" className="hj-btn">
@@ -1014,12 +1014,6 @@ export default function HealingJourneyApp({ courseId, course }) {
                     </button>
                   </div>
                 </div>
-
-                <p className="hj-help">
-                  Type <code>/</code> for fractions, <code>^</code> for powers,{' '}
-                  <code>pi</code> for π, <code>sqrt</code> for √, or a decimal
-                  accurate to three places.
-                </p>
 
                 {feedback && (
                   <div className={`hj-feedback is-${feedback.kind}`}>
@@ -1128,16 +1122,17 @@ export default function HealingJourneyApp({ courseId, course }) {
                   <button
                     type="button"
                     className="hj-btn is-quiet"
-                    onClick={() => goToScene(0)}
+                    onClick={() => setBreatheOpen(true)}
                   >
-                    Return to the trailhead
+                    Breathe once more
                   </button>
                   <button
                     type="button"
                     className="hj-btn"
-                    onClick={() => setBreatheOpen(true)}
+                    data-no-auto-fs="true"
+                    onClick={handleExitApp}
                   >
-                    Breathe once more
+                    Return to {course?.shortName || 'Course'}
                   </button>
                 </div>
               </>
