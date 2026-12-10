@@ -25,6 +25,11 @@ import './healingJourney.css';
 const LAST_SCENE = SCENES.length - 1;
 const NUM_QUESTIONS = QUESTIONS.length;
 
+function getArtworkUrl(fileName) {
+  if (!fileName) return '';
+  return new URL(`healing-journey-art/${fileName}`, document.baseURI).href;
+}
+
 function getLookForScene(sceneIdx) {
   const sc = SCENES[sceneIdx] || {};
   if (LOOKS[sc.look]) return LOOKS[sc.look];
@@ -948,6 +953,21 @@ export default function HealingJourneyApp({ courseId, course }) {
                   </p>
                 )}
 
+                {currentQuestion.artwork && (
+                  <figure className="hj-art">
+                    <img
+                      key={currentQuestion.artwork}
+                      className="hj-art-img"
+                      src={getArtworkUrl(currentQuestion.artwork)}
+                      alt={currentQuestion.artworkAlt || currentSceneObj.name}
+                      width={960}
+                      height={540}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                )}
+
                 <div className="hj-problem">
                   <MathText text={currentQuestion.text} />
                 </div>
@@ -1129,7 +1149,9 @@ export default function HealingJourneyApp({ courseId, course }) {
       {/* Calm Sky Transition Overlay */}
       {transitionTarget !== null && (
         <div
-          className="hj-transition"
+          className={`hj-transition ${
+            getLookForScene(transitionTarget).dark ? 'is-dark' : ''
+          }`}
           style={{ background: getLookForScene(transitionTarget).bg }}
         >
           <div>

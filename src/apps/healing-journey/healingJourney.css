@@ -6,7 +6,7 @@
   --hj-primary-hover: #365e42;
   --hj-secondary: #88a07c;
   --hj-accent: #c4d6b0;
-  --hj-paper: rgba(247, 250, 245, 0.96);
+  --hj-paper: rgba(250, 246, 237, 0.97);
   --hj-ink-soft: #4b5a47;
   --hj-dawn: #d9a441;
   --hj-chrome: #22321f;
@@ -209,9 +209,9 @@
   max-width: 780px;
   align-self: flex-start;
   background: var(--hj-paper);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 252, 244, 0.78);
   border-radius: 20px;
-  padding: 36px 44px 32px;
+  padding: 28px 44px 32px;
   box-shadow: 0 26px 56px -30px rgba(16, 30, 22, 0.55);
 }
 
@@ -248,7 +248,24 @@
   font-size: 1.24rem;
   line-height: 1.45;
   color: var(--hj-ink-soft);
-  margin: 0 0 22px;
+  margin: 0 0 18px;
+}
+
+.hj-art {
+  margin: 0 auto 20px;
+  max-width: 560px;
+  background: #f5efe0;
+  border: 1px solid rgba(112, 96, 72, 0.22);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px -18px rgba(34, 30, 22, 0.38);
+}
+
+.hj-art-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
 }
 
 .hj-problem {
@@ -574,6 +591,15 @@
   color: #f4efe4;
 }
 
+.hj-transition:not(.is-dark) {
+  color: #22321f;
+}
+
+.hj-transition:not(.is-dark) .hj-skip-btn {
+  color: #22321f;
+  border-color: rgba(34, 50, 31, 0.55);
+}
+
 .hj-caption-small {
   font-size: 1rem;
   opacity: 0.9;
@@ -686,7 +712,7 @@
     order: 3;
   }
   .hj-card {
-    padding: 24px 18px 22px;
+    padding: 20px 18px 22px;
     border-radius: 16px;
   }
   .hj-main {
