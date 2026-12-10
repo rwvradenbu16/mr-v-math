@@ -6,12 +6,36 @@ export const COURSES = [
     colorName: 'Purple',
     formula: '\\frac{d}{dx}\\!\\int_a^x f(t)\\,dt = f(x)',
     description:
-      'Limits, derivatives, related rates, optimization, and definite integrals.',
+      'Limits, derivatives, contextual and analytical applications, differential equations, and integration.',
     units: [
-      { id: 'ab-u1', number: 1, title: 'Limits & Continuity' },
-      { id: 'ab-u2', number: 2, title: 'Differentiation: Definition & Rules' },
-      { id: 'ab-u3', number: 3, title: 'Applications of Derivatives' },
-      { id: 'ab-u4', number: 4, title: 'Integration & Accumulation' },
+      { id: 'ab-u1', number: 1, title: 'Limits and Continuity' },
+      {
+        id: 'ab-u2',
+        number: 2,
+        title: 'Differentiation: Definition and Fundamental Properties',
+      },
+      {
+        id: 'ab-u3',
+        number: 3,
+        title: 'Differentiation: Composite, Implicit, and Inverse Functions',
+      },
+      {
+        id: 'ab-u4',
+        number: 4,
+        title: 'Contextual Applications of Differentiation',
+      },
+      {
+        id: 'ab-u5',
+        number: 5,
+        title: 'Analytical Applications of Differentiation',
+      },
+      {
+        id: 'ab-u6',
+        number: 6,
+        title: 'Integration and Accumulation of Change',
+      },
+      { id: 'ab-u7', number: 7, title: 'Differential Equations' },
+      { id: 'ab-u8', number: 8, title: 'Applications of Integration' },
     ],
   },
   {
@@ -21,11 +45,16 @@ export const COURSES = [
     colorName: 'Red',
     formula: 'f(x) = a\\sin\\bigl(b(x - c)\\bigr) + d',
     description:
-      'Polynomial, rational, exponential, logarithmic, and trigonometric modeling.',
+      'Polynomial, rational, exponential, logarithmic, trigonometric, polar, parametric, and matrix functions.',
     units: [
-      { id: 'pc-u1', number: 1, title: 'Polynomial & Rational Functions' },
-      { id: 'pc-u2', number: 2, title: 'Exponential & Logarithmic Functions' },
-      { id: 'pc-u3', number: 3, title: 'Trigonometric & Polar Functions' },
+      { id: 'pc-u1', number: 1, title: 'Polynomial and Rational Functions' },
+      { id: 'pc-u2', number: 2, title: 'Exponential and Logarithmic Functions' },
+      { id: 'pc-u3', number: 3, title: 'Trigonometric and Polar Functions' },
+      {
+        id: 'pc-u4',
+        number: 4,
+        title: 'Functions Involving Parameters, Vectors, and Matrices',
+      },
     ],
   },
   {
@@ -35,11 +64,43 @@ export const COURSES = [
     colorName: 'Sage Green',
     formula: '\\sum_{n=0}^{\\infty} \\frac{f^{(n)}(a)}{n!}(x - a)^n',
     description:
-      'Advanced integration techniques, parametric/polar calculus, and infinite series.',
+      'Complete AB calculus foundations plus parametric, polar, vector calculus, and infinite series.',
     units: [
-      { id: 'bc-u1', number: 1, title: 'Integration Techniques & Euler Method' },
-      { id: 'bc-u2', number: 2, title: 'Parametric, Polar & Vector Functions' },
-      { id: 'bc-u3', number: 3, title: 'Infinite Sequences & Series' },
+      { id: 'bc-u1', number: 1, title: 'Limits and Continuity' },
+      {
+        id: 'bc-u2',
+        number: 2,
+        title: 'Differentiation: Definition and Fundamental Properties',
+      },
+      {
+        id: 'bc-u3',
+        number: 3,
+        title: 'Differentiation: Composite, Implicit, and Inverse Functions',
+      },
+      {
+        id: 'bc-u4',
+        number: 4,
+        title: 'Contextual Applications of Differentiation',
+      },
+      {
+        id: 'bc-u5',
+        number: 5,
+        title: 'Analytical Applications of Differentiation',
+      },
+      {
+        id: 'bc-u6',
+        number: 6,
+        title: 'Integration and Accumulation of Change',
+      },
+      { id: 'bc-u7', number: 7, title: 'Differential Equations' },
+      { id: 'bc-u8', number: 8, title: 'Applications of Integration' },
+      {
+        id: 'bc-u9',
+        number: 9,
+        title:
+          'Parametric Equations, Polar Coordinates, and Vector-Valued Functions',
+      },
+      { id: 'bc-u10', number: 10, title: 'Infinite Sequences and Series' },
     ],
   },
   {
@@ -49,11 +110,15 @@ export const COURSES = [
     colorName: 'Blue',
     formula: '(P \\to Q) \\land P \\;\\vdash\\; Q',
     description:
-      'Structured problem solving, logical argumentation, and quantitative reasoning.',
+      'Critical thinking, problem solving, critical reasoning, and exam preparation.',
     units: [
-      { id: 'ts-u1', number: 1, title: 'Problem Solving & Modeling' },
-      { id: 'ts-u2', number: 2, title: 'Critical Thinking & Argumentation' },
-      { id: 'ts-u3', number: 3, title: 'Quantitative Reasoning & Data' },
+      { id: 'ts-u1', number: 1, title: 'Critical Thinking - First Skills' },
+      { id: 'ts-u2', number: 2, title: 'Critical Thinking - Further Skills' },
+      { id: 'ts-u3', number: 3, title: 'Problem Solving' },
+      { id: 'ts-u4', number: 4, title: 'Critical Reasoning' },
+      { id: 'ts-u5', number: 5, title: 'Advanced Problem Solving' },
+      { id: 'ts-u6', number: 6, title: 'Advanced Critical Thinking - PBL' },
+      { id: 'ts-u7', number: 7, title: 'Exam Review' },
     ],
   },
 ];
