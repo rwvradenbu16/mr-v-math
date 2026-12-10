@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 
-export default function AppShell({ course, app, children }) {
+export default function AppShell({ course, app, fullBleed = false, children }) {
+  const isFullBleed = fullBleed || Boolean(app?.fullBleed);
+
   return (
     <div data-course={course.id}>
       <div className="appshell-bar">
@@ -17,7 +19,9 @@ export default function AppShell({ course, app, children }) {
           </Link>
         </div>
       </div>
-      <main className="appshell-workspace">{children}</main>
+      <main className={isFullBleed ? 'appshell-fullbleed' : 'appshell-workspace'}>
+        {children}
+      </main>
     </div>
   );
 }

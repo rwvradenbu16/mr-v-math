@@ -1,6 +1,6 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { COURSES_BY_ID } from '../config/courses.js';
-import { APPS } from '../config/appRegistry.js';
+import { getAppsForUnit } from '../config/appRegistry.js';
 import { useAuth } from '../firebase/AuthContext.jsx';
 import MathTex from '../components/MathTex.jsx';
 import AccessDenied from '../components/AccessDenied.jsx';
@@ -19,7 +19,6 @@ export default function CoursePage() {
   }
 
   const isPastCourse = !isTeacher && pastCourseIds.includes(course.id);
-  const courseApps = APPS.filter((app) => app.courseId === course.id);
 
   const scrollToUnit = (unitId) => {
     const el = document.getElementById(unitId);
@@ -61,7 +60,7 @@ export default function CoursePage() {
 
         <section className="unit-stack" aria-label="Unit modules">
           {course.units.map((unit) => {
-            const unitApps = courseApps.filter((app) => app.unitId === unit.id);
+            const unitApps = getAppsForUnit(course.id, unit.id);
             return (
               <article key={unit.id} id={unit.id} className="unit-card">
                 <div className="unit-card-header">

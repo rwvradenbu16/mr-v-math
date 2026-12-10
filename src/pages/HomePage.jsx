@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { COURSES, COURSES_BY_ID } from '../config/courses.js';
-import { APPS } from '../config/appRegistry.js';
+import {
+  appInCourse,
+  APPS,
+  getAppPlacements,
+} from '../config/appRegistry.js';
 import { useAuth } from '../firebase/AuthContext.jsx';
 import CourseCard from '../components/CourseCard.jsx';
 
@@ -31,33 +35,41 @@ export default function HomePage() {
   }, [selectedCourse, visibleCourses]);
 
   const accessibleApps = useMemo(
-    () => APPS.filter((app) => canAccessCourse(app.courseId)),
+    () =>
+      APPS.filter((app) =>
+        getAppPlacements(app).some((p) => canAccessCourse(p.courseId))
+      ),
     [canAccessCourse]
   );
 
   const appCountsByCourse = useMemo(() => {
     const counts = {};
-    for (const app of accessibleApps) {
-      counts[app.courseId] = (counts[app.courseId] || 0) + 1;
+    for (const course of visibleCourses) {
+      counts[course.id] = accessibleApps.filter((app) =>
+        appInCourse(app, course.id)
+      ).length;
     }
     return counts;
-  }, [accessibleApps]);
+  }, [accessibleApps, visibleCourses]);
 
   const filteredApps = useMemo(() => {
     const q = query.trim().toLowerCase();
     return accessibleApps.filter((app) => {
-      if (selectedCourse !== 'all' && app.courseId !== selectedCourse) {
+      if (selectedCourse !== 'all' && !appInCourse(app, selectedCourse)) {
         return false;
       }
       if (!q) return true;
-      const courseName = COURSES_BY_ID[app.courseId]?.name.toLowerCase() || '';
+      const courseNames = getAppPlacements(app)
+        .filter((p) => canAccessCourse(p.courseId))
+        .map((p) => COURSES_BY_ID[p.courseId]?.name.toLowerCase() || '')
+        .join(' ');
       return (
         app.title.toLowerCase().includes(q) ||
         app.description.toLowerCase().includes(q) ||
-        courseName.includes(q)
+        courseNames.includes(q)
       );
     });
-  }, [accessibleApps, selectedCourse, query]);
+  }, [accessibleApps, selectedCourse, query, canAccessCourse]);
 
   const getEnrollmentStatus = (courseId) => {
     if (isTeacher) return null;
@@ -198,19 +210,29 @@ export default function HomePage() {
         ) : (
           <div className="directory-list">
             {filteredApps.map((app) => {
-              const course = COURSES_BY_ID[app.courseId];
+              const accessiblePlacements = getAppPlacements(app).filter((p) =>
+                canAccessCourse(p.courseId)
+              );
+              const preferredCourseId =
+                selectedCourse !== 'all' && appInCourse(app, selectedCourse)
+                  ? selectedCourse
+                  : accessiblePlacements[0]?.courseId;
+              const courseLabels = accessiblePlacements
+                .map((p) => COURSES_BY_ID[p.courseId]?.name)
+                .filter(Boolean)
+                .join(' · ');
               const isRunnable = app.status !== 'coming-soon';
               return (
                 <article
                   key={app.id}
-                  data-course={app.courseId}
+                  data-course={preferredCourseId}
                   className={`app-row-card ${
                     isRunnable ? 'is-interactive' : ''
                   }`}
                 >
                   <div>
                     <div className="app-row-meta">
-                      <span>{course?.name}</span>
+                      <span>{courseLabels}</span>
                       {app.status === 'sample' && (
                         <span className="status-badge is-sample">
                           Interactive Sample
@@ -221,9 +243,9 @@ export default function HomePage() {
                     <p className="app-row-desc">{app.description}</p>
                   </div>
 
-                  {isRunnable ? (
+                  {isRunnable && preferredCourseId ? (
                     <Link
-                      to={`/course/${app.courseId}/${app.id}`}
+                      to={`/course/${preferredCourseId}/${app.id}`}
                       className="btn-primary"
                     >
                       Launch →

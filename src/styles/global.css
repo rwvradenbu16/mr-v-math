@@ -835,6 +835,11 @@ select {
   padding: 20px 24px 48px;
 }
 
+.appshell-fullbleed {
+  position: relative;
+  min-height: calc(100vh - var(--navbar-height) - var(--appshell-bar-height));
+}
+
 /* Sample Riemann Sums App */
 .app-panel {
   background-color: var(--bg-surface);

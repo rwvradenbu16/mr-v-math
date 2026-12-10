@@ -57,7 +57,7 @@ service cloud.firestore {
     match /courseData/{courseId}/submissions/{docId} {
       allow read: if isTeacher() || (
         hasCourseAccess(courseId) &&
-        resource.data.studentEmail == userEmail()
+        (resource == null || resource.data.studentEmail == userEmail())
       );
       allow create, update: if isTeacher() || (
         hasCourseAccess(courseId) &&

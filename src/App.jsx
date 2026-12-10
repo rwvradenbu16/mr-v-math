@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { useAuth } from './firebase/AuthContext.jsx';
 import { COURSES_BY_ID } from './config/courses.js';
-import { APPS_BY_ID } from './config/appRegistry.js';
+import { appInCourse, APPS_BY_ID } from './config/appRegistry.js';
 import SignInGate from './components/SignInGate.jsx';
 import AccountLinkGate from './components/AccountLinkGate.jsx';
 import Navbar from './components/Navbar.jsx';
@@ -18,7 +18,7 @@ function AppRouteView() {
   const course = COURSES_BY_ID[courseId];
   const app = APPS_BY_ID[appId];
 
-  if (!course || !app || app.courseId !== course.id || !app.component) {
+  if (!course || !app || !appInCourse(app, course.id) || !app.component) {
     return <Navigate to={course ? `/course/${course.id}` : '/'} replace />;
   }
 
@@ -29,15 +29,17 @@ function AppRouteView() {
   const AppComponent = app.component;
 
   return (
-    <AppShell course={course} app={app}>
+    <AppShell course={course} app={app} fullBleed={Boolean(app.fullBleed)}>
       <Suspense
         fallback={
-          <div className="app-panel">
-            <div className="empty-state">Loading {app.title}…</div>
+          <div className="page-container">
+            <div className="app-panel">
+              <div className="empty-state">Loading {app.title}…</div>
+            </div>
           </div>
         }
       >
-        <AppComponent />
+        <AppComponent courseId={course.id} course={course} />
       </Suspense>
     </AppShell>
   );
