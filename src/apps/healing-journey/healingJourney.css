@@ -270,30 +270,62 @@
   color: var(--hj-primary);
 }
 
-.hj-math-field {
+.math-input-wrap.hj-math-field {
+  position: relative;
   flex: 1 1 260px;
   min-height: 52px;
   background: #ffffff;
   border: 1px solid var(--hj-secondary);
   border-radius: 10px;
-  padding: 8px 14px;
-  font-size: 1.28rem;
-  color: var(--hj-text);
+  padding: 6px 14px;
   display: flex;
   align-items: center;
-  --caret-color: var(--hj-primary);
-  --selection-background-color: rgba(196, 214, 176, 0.45);
+  cursor: text;
 }
 
-.hj-math-field:focus-within {
+.math-input-wrap.hj-math-field:focus-within {
   outline: none;
   border-color: var(--hj-primary);
   box-shadow: 0 0 0 3px rgba(74, 124, 89, 0.2);
 }
 
-.hj-math-field::part(virtual-keyboard-toggle),
-.hj-math-field::part(menu-toggle) {
+.math-input-wrap.hj-math-field math-field {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 1.28rem;
+  color: var(--hj-text);
+  --contains-highlight-background-color: transparent;
+  --text-highlight-background-color: transparent;
+  --highlight-inactive: transparent;
+  --caret-color: var(--hj-primary);
+  --selection-background-color: rgba(196, 214, 176, 0.45);
+}
+
+.math-input-wrap.hj-math-field math-field:focus {
+  outline: none;
+}
+
+.math-input-wrap.hj-math-field math-field::part(virtual-keyboard-toggle),
+.math-input-wrap.hj-math-field math-field::part(menu-toggle) {
   display: none;
+}
+
+.math-input-placeholder {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-family: var(--hj-sans);
+  font-size: 0.98rem;
+  font-style: normal;
+  color: #7c8b76;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 28px);
 }
 
 .hj-toolbar-row {

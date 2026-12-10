@@ -15,14 +15,15 @@ MathfieldElement.fontsDirectory = new URL(
 MathfieldElement.soundsDirectory = null;
 
 /**
- * Inline WYSIWYG math editor powered by MathLive.
+ * Inline WYSIWYG math editor powered by MathLive, with an upright sans-serif
+ * placeholder overlay and no gray typing highlight.
  */
 const MathInput = forwardRef(function MathInput(
   {
     value = '',
     onChange,
     onSubmit,
-    placeholder = 'Type answer…',
+    placeholder = 'Type fraction, expression, or decimal…',
     className = '',
     ariaLabel = 'Math answer',
   },
@@ -93,13 +94,20 @@ const MathInput = forwardRef(function MathInput(
     },
   }));
 
+  const isEmpty = !String(value || '').trim();
+
   return (
-    <math-field
-      ref={mfRef}
-      class={className}
-      placeholder={placeholder}
-      aria-label={ariaLabel}
-    />
+    <div
+      className={`math-input-wrap ${className}`}
+      onClick={() => mfRef.current?.focus()}
+    >
+      {isEmpty && placeholder && (
+        <span className="math-input-placeholder" aria-hidden="true">
+          {placeholder}
+        </span>
+      )}
+      <math-field ref={mfRef} aria-label={ariaLabel} />
+    </div>
   );
 });
 

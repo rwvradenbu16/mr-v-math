@@ -676,10 +676,18 @@ export default function HealingJourneyApp({ courseId, course }) {
   const solvedCount = waypoints.filter((w) => w.solved).length;
   const independentCount = waypoints.filter((w) => w.independent).length;
 
+  const handleRootClick = (e) => {
+    if (!entered) return;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (e.target.closest('[data-no-auto-fs="true"]')) return;
+    requestAppFullscreen();
+  };
+
   return (
     <div
       ref={containerRef}
       className={`hj-root ${currentLook.dark ? 'is-dark' : ''}`}
+      onClick={handleRootClick}
     >
       {/* Living Sky Crossfade Layers */}
       <div
@@ -706,6 +714,7 @@ export default function HealingJourneyApp({ courseId, course }) {
           <button
             type="button"
             className="hj-chip hj-veil-exit"
+            data-no-auto-fs="true"
             onClick={handleExitApp}
           >
             ← Back to {course?.shortName || 'Course'}
@@ -752,6 +761,7 @@ export default function HealingJourneyApp({ courseId, course }) {
             <button
               type="button"
               className="hj-chip"
+              data-no-auto-fs="true"
               onClick={handleExitApp}
               title={`Return to ${course?.name || 'course'}`}
             >
@@ -857,6 +867,7 @@ export default function HealingJourneyApp({ courseId, course }) {
             <button
               type="button"
               className="hj-icon-chip"
+              data-no-auto-fs="true"
               onClick={() =>
                 isFullscreen ? exitAppFullscreen() : requestAppFullscreen()
               }
