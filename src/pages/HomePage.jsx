@@ -13,6 +13,7 @@ export default function HomePage() {
   const {
     user,
     isTeacher,
+    publicAccess,
     currentCourseIds,
     pastCourseIds,
     canAccessCourse,
@@ -72,7 +73,7 @@ export default function HomePage() {
   }, [accessibleApps, selectedCourse, query, canAccessCourse]);
 
   const getEnrollmentStatus = (courseId) => {
-    if (isTeacher) return null;
+    if (!user || isTeacher) return null;
     if (currentCourseIds.includes(courseId)) return 'current';
     if (pastCourseIds.includes(courseId)) return 'past';
     return null;
@@ -87,7 +88,7 @@ export default function HomePage() {
             No Courses Assigned Yet
           </h1>
           <p className="access-denied-text">
-            You are signed in as <strong>{user.email}</strong>, which is not
+            You are signed in as <strong>{user?.email || 'your account'}</strong>, which is not
             currently listed under any active or past class on Mr. V.&rsquo;s
             roster.
           </p>
@@ -105,12 +106,18 @@ export default function HomePage() {
       <div className="home-header">
         <div>
           <h1 className="serif-heading home-title">
-            Welcome back, {user.displayName}
+            {user ? `Welcome back, ${user.displayName}` : 'Mr. V. Math'}
           </h1>
           <p className="home-subtitle">
             {isTeacher
-              ? 'Teacher view: all courses and roster management enabled.'
-              : 'Your current and past courses are shown below.'}
+              ? `Teacher view: ${
+                  publicAccess
+                    ? 'Public access is ON (anyone with the link can explore).'
+                    : 'Restricted mode (only roster students and you can sign in).'
+                }`
+              : !user
+                ? 'Public access is open — explore any course and interactive activity below.'
+                : 'Your current and past courses are shown below.'}
           </p>
         </div>
 

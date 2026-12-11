@@ -6,8 +6,12 @@ export default function Navbar() {
   const {
     user,
     isTeacher,
+    publicAccess,
+    accessUpdating,
+    togglePublicAccess,
     pendingRequestCount,
     canAccessCourse,
+    signInWithGoogle,
     signOut,
   } = useAuth();
   const location = useLocation();
@@ -55,16 +59,53 @@ export default function Navbar() {
         </nav>
 
         <div className="navbar-user">
-          <div className="user-pill">
-            <span className="user-avatar" aria-hidden="true">
-              {user.initials}
-            </span>
-            <span className="user-name">{user.displayName}</span>
-            <span className="user-role-tag">{user.role}</span>
-          </div>
-          <button type="button" className="btn-ghost" onClick={signOut}>
-            Sign out
-          </button>
+          {isTeacher && (
+            <button
+              type="button"
+              className={`access-toggle-pill ${
+                publicAccess ? 'is-public' : 'is-restricted'
+              }`}
+              disabled={accessUpdating}
+              aria-pressed={publicAccess}
+              onClick={togglePublicAccess}
+              title={
+                publicAccess
+                  ? 'Public mode is ON — anyone can explore activities. Click to switch back to Restricted (roster + teacher only).'
+                  : 'Restricted mode is ON — only roster students and you can sign in. Click to allow public visitors.'
+              }
+            >
+              <span className="access-toggle-dot" aria-hidden="true" />
+              <span>
+                {accessUpdating
+                  ? 'Updating…'
+                  : publicAccess
+                    ? 'Public'
+                    : 'Restricted'}
+              </span>
+            </button>
+          )}
+          {user ? (
+            <>
+              <div className="user-pill">
+                <span className="user-avatar" aria-hidden="true">
+                  {user.initials}
+                </span>
+                <span className="user-name">{user.displayName}</span>
+                <span className="user-role-tag">{user.role}</span>
+              </div>
+              <button type="button" className="btn-ghost" onClick={signOut}>
+                Sign out
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={signInWithGoogle}
+            >
+              Sign in
+            </button>
+          )}
         </div>
       </div>
     </header>

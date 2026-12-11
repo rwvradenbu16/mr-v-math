@@ -21,6 +21,9 @@ This is the central reference for AI agents and contributors working on **Mr. V.
   - Imports accept Patel High School's SIS CSV format (`Class, Last, First M, Student ID, Grade`) and auto-match via `first.last@patelhs.org`.
   - Unmatched `@patelhs.org` students submit a one-time Student ID request (`joinRequests/{email}`); teacher approval permanently saves their email into `students/{studentId}` and `emailIndex/{email}`.
   - New term/year CSV imports must preserve past course access and previously linked emails.
+- **Public / Restricted Sharing Toggle:**
+  - Teachers can toggle `siteConfig/access.publicAccess` between **Restricted** (roster + teacher only) and **Public** (open to outside guests without sign-in) from the navbar or `/roster`.
+  - Even in Public mode, all student roster records (`students`, `emailIndex`, `joinRequests`) and saved student submissions (`courseData`) remain strictly private under `firestore.rules`.
 
 ---
 
@@ -54,7 +57,7 @@ This is the central reference for AI agents and contributors working on **Mr. V.
 - **Current Towards Focusing on the Math:** If a student exits browser fullscreen during an immersive app, clicking anywhere on the screen (except explicit Exit or Fullscreen toggle controls tagged `data-no-auto-fs="true"`) automatically returns them to fullscreen.
 - **Chromebook Performance:**
   - Never use jQuery, MathQuill CDN, or `backdrop-filter: blur()`.
-  - Throttle canvas particle animations to `<= 30fps`, `dpr = 1`, reduced particle density, pause when `document.hidden`, and provide a **Motion: On/Off** toggle.
+  - Throttle canvas particle animations to `<= 30fps`, `dpr = 1`, reduced particle density, pause when `document.hidden`, and honor `prefers-reduced-motion` automatically (no need to clutter minimalist activity headers with a Motion toggle button).
 
 ---
 

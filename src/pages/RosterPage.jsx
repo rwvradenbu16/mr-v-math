@@ -33,7 +33,13 @@ const NEXT_STATUS = {
 };
 
 export default function RosterPage() {
-  const { user, refreshRoster } = useAuth();
+  const {
+    user,
+    publicAccess,
+    accessUpdating,
+    togglePublicAccess,
+    refreshRoster,
+  } = useAuth();
   const [roster, setRoster] = useState([]);
   const [joinRequests, setJoinRequests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -304,6 +310,42 @@ export default function RosterPage() {
           {loadError}
         </div>
       )}
+
+      <section
+        className={`access-settings-card ${
+          publicAccess ? 'is-public' : 'is-restricted'
+        }`}
+        aria-labelledby="site-access-heading"
+      >
+        <div>
+          <h2
+            id="site-access-heading"
+            className="serif-heading roster-panel-title"
+          >
+            Website Access:{' '}
+            {publicAccess
+              ? 'Public (Open to Guests)'
+              : 'Restricted (Roster Only)'}
+          </h2>
+          <p className="roster-help" style={{ marginBottom: 0 }}>
+            {publicAccess
+              ? 'Anyone with the link can explore courses and interactive activities without signing in. Student roster records and saved progress remain private.'
+              : 'Only students matched on your class roster and you can sign in and access course tools.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          className={publicAccess ? 'btn-ghost' : 'btn-primary'}
+          disabled={accessUpdating}
+          onClick={togglePublicAccess}
+        >
+          {accessUpdating
+            ? 'Updating…'
+            : publicAccess
+              ? 'Switch to Restricted'
+              : 'Switch to Public'}
+        </button>
+      </section>
 
       {(joinRequests.length > 0 || approvalFeedback) && (
         <section

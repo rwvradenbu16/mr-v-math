@@ -25,6 +25,10 @@ import {
   fetchStudentAccessByEmail,
   getAccessibleCourseIds,
 } from './rosterService.js';
+import {
+  setSitePublicAccess,
+  subscribeSiteAccess,
+} from './siteConfigService.js';
 
 const AuthContext = createContext(null);
 
@@ -70,7 +74,10 @@ function formatDbError(err, email = '') {
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [fbAuthLoading, setFbAuthLoading] = useState(true);
+  const [accessLoading, setAccessLoading] = useState(true);
+  const [publicAccess, setPublicAccess] = useState(false);
+  const [accessUpdating, setAccessUpdating] = useState(false);
   const [authError, setAuthError] = useState('');
   const [dbError, setDbError] = useState('');
   const [studentRecord, setStudentRecord] = useState(null);
@@ -119,13 +126,28 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const unsubscribe = subscribeSiteAccess(
+      (isPublic) => {
+        setPublicAccess(isPublic);
+        setAccessLoading(false);
+      },
+      () => {
+        // Fail closed (Restricted) without noisy error before rules are published
+        setPublicAccess(false);
+        setAccessLoading(false);
+      }
+    );
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser || !fbUser.email) {
         setUser(null);
         setStudentRecord(null);
         setPendingRequest(null);
         setPendingRequestCount(0);
-        setAuthLoading(false);
+        setFbAuthLoading(false);
         return;
       }
 
@@ -138,7 +160,7 @@ export function AuthProvider({ children }) {
         setAuthError(
           `Please sign in with your @${SCHOOL_DOMAIN} school Google account.`
         );
-        setAuthLoading(false);
+        setFbAuthLoading(false);
         return;
       }
 
@@ -153,7 +175,7 @@ export function AuthProvider({ children }) {
       setAuthError('');
       setUser(profile);
       await loadAccountState(profile);
-      setAuthLoading(false);
+      setFbAuthLoading(false);
     });
 
     return () => unsubscribe();
@@ -180,9 +202,30 @@ export function AuthProvider({ children }) {
 
   const isTeacher = user?.role === 'teacher';
   const isMatchedStudent = Boolean(studentRecord);
+  const authLoading = fbAuthLoading || accessLoading;
+
+  const togglePublicAccess = useCallback(async () => {
+    if (!isTeacher || accessUpdating) return;
+    setAccessUpdating(true);
+    setDbError('');
+    try {
+      await setSitePublicAccess(!publicAccess, user?.email);
+    } catch (err) {
+      setDbError(formatDbError(err, user?.email));
+    } finally {
+      setAccessUpdating(false);
+    }
+  }, [isTeacher, accessUpdating, publicAccess, user?.email]);
 
   const { currentCourseIds, pastCourseIds, accessibleCourseIds } =
     useMemo(() => {
+      if (isTeacher || publicAccess) {
+        return {
+          currentCourseIds: studentRecord?.currentCourses || (isTeacher ? ALL_COURSE_IDS : []),
+          pastCourseIds: studentRecord?.pastCourses || [],
+          accessibleCourseIds: ALL_COURSE_IDS,
+        };
+      }
       if (!user) {
         return {
           currentCourseIds: [],
@@ -190,23 +233,27 @@ export function AuthProvider({ children }) {
           accessibleCourseIds: [],
         };
       }
-      if (isTeacher) {
-        return {
-          currentCourseIds: ALL_COURSE_IDS,
-          pastCourseIds: [],
-          accessibleCourseIds: ALL_COURSE_IDS,
-        };
-      }
       return {
         currentCourseIds: studentRecord?.currentCourses || [],
         pastCourseIds: studentRecord?.pastCourses || [],
         accessibleCourseIds: getAccessibleCourseIds(studentRecord),
       };
-    }, [user, isTeacher, studentRecord]);
+    }, [user, isTeacher, publicAccess, studentRecord]);
 
   const canAccessCourse = useCallback(
-    (courseId) => isTeacher || accessibleCourseIds.includes(courseId),
-    [isTeacher, accessibleCourseIds]
+    (courseId) => isTeacher || publicAccess || accessibleCourseIds.includes(courseId),
+    [isTeacher, publicAccess, accessibleCourseIds]
+  );
+
+  const canSaveCourseData = useCallback(
+    (courseId) =>
+      Boolean(
+        user?.email &&
+          (isTeacher ||
+            currentCourseIds.includes(courseId) ||
+            pastCourseIds.includes(courseId))
+      ),
+    [user?.email, isTeacher, currentCourseIds, pastCourseIds]
   );
 
   return (
@@ -217,6 +264,9 @@ export function AuthProvider({ children }) {
         authError,
         dbError,
         isTeacher,
+        publicAccess,
+        accessUpdating,
+        togglePublicAccess,
         studentRecord,
         isMatchedStudent,
         pendingRequest,
@@ -225,6 +275,7 @@ export function AuthProvider({ children }) {
         pastCourseIds,
         accessibleCourseIds,
         canAccessCourse,
+        canSaveCourseData,
         refreshRoster,
         signInWithGoogle,
         signOut,

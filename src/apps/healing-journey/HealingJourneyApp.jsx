@@ -16,7 +16,6 @@ import { getFigureSvg } from './figures.js';
 import { evaluateAnswerInput } from './mathEval.js';
 import {
   buildInitialWaypoints,
-  fetchCourseJourneyProgress,
   loadJourneyProgress,
   saveJourneyProgress,
 } from './progressService.js';
@@ -98,9 +97,10 @@ function exitAppFullscreen() {
 
 export default function HealingJourneyApp({ courseId, course }) {
   const navigate = useNavigate();
-  const { user, studentRecord, isTeacher } = useAuth();
+  const { user, studentRecord, canSaveCourseData } = useAuth();
+  const canSave = canSaveCourseData(courseId);
   const [entered, setEntered] = useState(false);
-  const [loadingProgress, setLoadingProgress] = useState(true);
+  const [loadingProgress, setLoadingProgress] = useState(canSave);
   const [saveState, setSaveState] = useState('idle');
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -114,10 +114,10 @@ export default function HealingJourneyApp({ courseId, course }) {
   ]);
   const [activeSkyLayer, setActiveSkyLayer] = useState(0);
 
-  const [motionEnabled, setMotionEnabled] = useState(() => {
+  const motionEnabled = useMemo(() => {
     if (typeof window === 'undefined') return true;
     return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
+  }, []);
 
   const [answerText, setAnswerText] = useState('');
   const [feedback, setFeedback] = useState(null);
@@ -130,11 +130,6 @@ export default function HealingJourneyApp({ courseId, course }) {
   const [breatheWord, setBreatheWord] = useState('Breathe in');
   const [breatheScale, setBreatheScale] = useState(0.55);
   const [breatheDuration, setBreatheDuration] = useState(0);
-
-  const [progressOpen, setProgressOpen] = useState(false);
-  const [progressRows, setProgressRows] = useState([]);
-  const [progressLoading, setProgressLoading] = useState(false);
-  const [progressError, setProgressError] = useState('');
 
   const mathInputRef = useRef(null);
   const canvasRef = useRef(null);
@@ -163,9 +158,13 @@ export default function HealingJourneyApp({ courseId, course }) {
   useEffect(() => {
     let active = true;
     async function init() {
+      if (!canSave || !user?.email) {
+        setLoadingProgress(false);
+        return;
+      }
       setLoadingProgress(true);
       try {
-        const saved = await loadJourneyProgress(courseId, user?.email);
+        const saved = await loadJourneyProgress(courseId, user.email);
         if (active && saved) {
           setScene(saved.scene);
           setMaxScene(saved.maxScene);
@@ -183,11 +182,11 @@ export default function HealingJourneyApp({ courseId, course }) {
     return () => {
       active = false;
     };
-  }, [courseId, user?.email]);
+  }, [canSave, courseId, user?.email]);
 
   const persistProgress = useCallback(
     async (nextScene, nextMaxScene, nextWaypoints) => {
-      if (!user?.email) return;
+      if (!canSave || !user?.email) return;
       setSaveState('saving');
       try {
         await saveJourneyProgress({
@@ -203,7 +202,7 @@ export default function HealingJourneyApp({ courseId, course }) {
         setSaveState('error');
       }
     },
-    [courseId, user, studentRecord]
+    [canSave, courseId, user, studentRecord]
   );
 
   const currentLook = getLookForScene(scene);
@@ -545,13 +544,12 @@ export default function HealingJourneyApp({ courseId, course }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
-      if (progressOpen) setProgressOpen(false);
-      else if (breatheOpen) setBreatheOpen(false);
+      if (breatheOpen) setBreatheOpen(false);
       else if (transitionTarget !== null) finishTransitionNow();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [progressOpen, breatheOpen, transitionTarget, finishTransitionNow]);
+  }, [breatheOpen, transitionTarget, finishTransitionNow]);
 
   const submitAnswer = useCallback(
     (rawOverride) => {
@@ -652,22 +650,6 @@ export default function HealingJourneyApp({ courseId, course }) {
     setEntered(true);
   };
 
-  const openTeacherProgress = async () => {
-    setProgressOpen(true);
-    setProgressLoading(true);
-    setProgressError('');
-    try {
-      const rows = await fetchCourseJourneyProgress(courseId);
-      setProgressRows(rows);
-    } catch (err) {
-      setProgressError(
-        err?.message || 'Unable to load student progress from Firestore.'
-      );
-    } finally {
-      setProgressLoading(false);
-    }
-  };
-
   const currentSceneObj = SCENES[scene];
   const currentQuestion =
     scene >= 1 && scene <= NUM_QUESTIONS ? QUESTIONS[scene - 1] : null;
@@ -754,7 +736,9 @@ export default function HealingJourneyApp({ courseId, course }) {
             )}
           </div>
           <p className="hj-veil-note">
-            Progress saves automatically to your account.
+            {canSave
+              ? 'Progress saves automatically to your account.'
+              : 'Public preview — progress stays open for this session.'}
           </p>
         </div>
       )}
@@ -852,23 +836,6 @@ export default function HealingJourneyApp({ courseId, course }) {
             >
               Breathe
             </button>
-            <button
-              type="button"
-              className="hj-chip"
-              onClick={() => setMotionEnabled((m) => !m)}
-              title="Toggle sky animations for battery or focus"
-            >
-              Motion: {motionEnabled ? 'On' : 'Off'}
-            </button>
-            {isTeacher && (
-              <button
-                type="button"
-                className="hj-chip"
-                onClick={openTeacherProgress}
-              >
-                Student Progress
-              </button>
-            )}
             <button
               type="button"
               className="hj-icon-chip"
@@ -1198,119 +1165,6 @@ export default function HealingJourneyApp({ courseId, course }) {
           >
             Return to the trail
           </button>
-        </div>
-      )}
-
-      {/* Teacher Progress Drawer */}
-      {progressOpen && isTeacher && (
-        <div
-          className="hj-teacher-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Student Progress"
-        >
-          <div className="hj-teacher-panel">
-            <div className="roster-toolbar">
-              <div>
-                <h2 className="serif-heading" style={{ fontSize: '1.35rem' }}>
-                  Healing Journey Progress — {course?.name}
-                </h2>
-                <p className="roster-help" style={{ marginBottom: 0 }}>
-                  Gold dots = solved; sage dots = attempted; open dots = not
-                  attempted yet.
-                </p>
-              </div>
-              <div className="roster-actions-row">
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  onClick={openTeacherProgress}
-                >
-                  Refresh
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => setProgressOpen(false)}
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-
-            {progressError && (
-              <div className="roster-feedback is-error">{progressError}</div>
-            )}
-
-            {progressLoading ? (
-              <div className="empty-state">Loading student progress…</div>
-            ) : progressRows.length === 0 ? (
-              <div className="empty-state">
-                No students in {course?.name} have started this journey yet.
-              </div>
-            ) : (
-              <div className="roster-table-wrap">
-                <table className="roster-table">
-                  <thead>
-                    <tr>
-                      <th>Student</th>
-                      <th>Waypoints</th>
-                      <th>Solved</th>
-                      <th>Before Path</th>
-                      <th>Current Scene</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {progressRows.map((row) => (
-                      <tr key={row.id}>
-                        <td>
-                          <div className="roster-student-name">
-                            {row.studentName || row.studentEmail}
-                          </div>
-                          <div className="roster-student-email">
-                            {row.studentEmail}
-                          </div>
-                        </td>
-                        <td>
-                          <div className="hj-mini-trail">
-                            {(row.waypoints || []).map((wp, idx) => (
-                              <span
-                                key={idx}
-                                className={`hj-mini-dot ${
-                                  wp.solved
-                                    ? 'is-solved'
-                                    : wp.attempts > 0
-                                      ? 'is-attempted'
-                                      : ''
-                                }`}
-                                title={`Waypoint ${idx + 1}: ${
-                                  wp.solved
-                                    ? 'Solved'
-                                    : `${wp.attempts || 0} attempts`
-                                }`}
-                              />
-                            ))}
-                          </div>
-                        </td>
-                        <td>
-                          <strong>{row.solvedCount || 0}</strong> /{' '}
-                          {NUM_QUESTIONS}
-                        </td>
-                        <td>{row.independentCount || 0}</td>
-                        <td>
-                          {row.scene === 0
-                            ? 'Trailhead'
-                            : row.scene === LAST_SCENE
-                              ? 'Summit'
-                              : `Waypoint ${row.scene}`}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
         </div>
       )}
     </div>

@@ -655,53 +655,6 @@
   min-height: 1.3em;
 }
 
-/* Teacher Progress Drawer Overlay */
-.hj-teacher-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 26;
-  background: rgba(16, 28, 22, 0.78);
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 28px 18px;
-  overflow-y: auto;
-}
-
-.hj-teacher-panel {
-  width: 100%;
-  max-width: 860px;
-  background: #fcfbf8;
-  color: #23201c;
-  border-radius: 14px;
-  border: 1px solid #ddd7cb;
-  padding: 22px 24px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
-}
-
-.hj-mini-trail {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-
-.hj-mini-dot {
-  width: 11px;
-  height: 11px;
-  border-radius: 999px;
-  border: 1px solid #a5b69a;
-  background: transparent;
-}
-
-.hj-mini-dot.is-solved {
-  background: #d9a441;
-  border-color: #b78524;
-}
-
-.hj-mini-dot.is-attempted {
-  background: #c4d6b0;
-}
-
 @media (max-width: 780px) {
   .hj-chrome {
     grid-template-columns: 1fr auto;

@@ -1301,3 +1301,70 @@ select {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* Public / Restricted Site Access Toggle */
+.access-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background-color: var(--bg-subtle);
+  color: var(--ink-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.access-toggle-pill:hover:not(:disabled) {
+  background-color: var(--bg-canvas);
+}
+
+.access-toggle-pill:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.access-toggle-pill.is-public {
+  background-color: #ebf2ed;
+  border-color: #b7ceb9;
+  color: #2e4738;
+}
+
+.access-toggle-pill.is-restricted {
+  background-color: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--ink-secondary);
+}
+
+.access-toggle-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+.access-settings-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  padding: 16px 20px;
+  margin-bottom: 20px;
+}
+
+.access-settings-card.is-public {
+  border-left: 5px solid #4a6b57;
+}
+
+.access-settings-card.is-restricted {
+  border-left: 5px solid var(--accent-neutral);
+}

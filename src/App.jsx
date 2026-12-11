@@ -57,9 +57,11 @@ export default function App() {
   const {
     user,
     authLoading,
+    authError,
     dbError,
     isTeacher,
     isMatchedStudent,
+    publicAccess,
     canAccessCourse,
   } = useAuth();
   const routeMatch = useMatch('/course/:courseId/:appId');
@@ -74,11 +76,11 @@ export default function App() {
     );
   }
 
-  if (!user) {
+  if (!user && !publicAccess) {
     return <SignInGate />;
   }
 
-  if (!isTeacher && !isMatchedStudent) {
+  if (user && !isTeacher && !isMatchedStudent && !publicAccess) {
     return (
       <>
         <Navbar />
@@ -103,10 +105,10 @@ export default function App() {
   return (
     <>
       {!isImmersiveRoute && <Navbar />}
-      {!isImmersiveRoute && dbError && (
+      {!isImmersiveRoute && (dbError || authError) && (
         <div className="page-container" style={{ paddingBottom: 0 }}>
           <div className="roster-feedback is-error" role="alert">
-            {dbError}
+            {dbError || authError}
           </div>
         </div>
       )}

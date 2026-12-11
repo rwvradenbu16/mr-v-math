@@ -30,6 +30,12 @@ service cloud.firestore {
       );
     }
 
+    // Publicly readable site access mode (public vs. roster-restricted); teacher-only writable
+    match /siteConfig/access {
+      allow read: if true;
+      allow write: if isTeacher();
+    }
+
     // Master roster records (Student ID, name, emails, current/past courses)
     match /students/{studentId} {
       allow read, write: if isTeacher();
