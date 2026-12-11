@@ -279,9 +279,9 @@ export const QUESTIONS = [
     challenge: false,
     artwork: 'waypoint-07.webp',
     artworkAlt:
-      'Watercolor illustration of level square sandstone slabs stacked up a sunlit hillside, widening toward the top terrace',
-    text: 'On the hillside, stone terraces rise from a base: the region bounded by $y = x^{2}$ and $y = 1$. Each terrace is a thin square slab laid level, so every cross section perpendicular to the y-axis is a square whose side stretches across the base. Find the volume of the terraced stones.',
-    hint: "The slabs are stacked upward, so climb in $y$. At height $y$, the base reaches from $x = -\\sqrt{y}$ to $x = \\sqrt{y}$, so each square's side is $s = 2\\sqrt{y}$.",
+      'Watercolor illustration of level square sandstone slabs stacked vertically, flaring parabolically outward from a narrow base slab to a broad flat square top platform',
+    text: 'On the hillside, stone terraces rise in a widening form whose upright profile is the region bounded by $y = x^{2}$ and $y = 1$. Each terrace is a thin square slab laid level, so every cross section perpendicular to the y-axis is a square whose side stretches across that profile. Find the volume of the terraced stones.',
+    hint: "The slabs are stacked upward, so climb in $y$. At height $y$, the profile reaches from $x = -\\sqrt{y}$ to $x = \\sqrt{y}$, so each square's side is $s = 2\\sqrt{y}$.",
     answerExpr: '2',
     tolerance: 0.001,
     takeaway:
