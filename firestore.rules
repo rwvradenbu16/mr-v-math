@@ -30,6 +30,15 @@ service cloud.firestore {
       );
     }
 
+    function isPublicAccess() {
+      return exists(/databases/$(database)/documents/siteConfig/access) &&
+        get(/databases/$(database)/documents/siteConfig/access).data.publicAccess == true;
+    }
+
+    function canJoinWinterRoom() {
+      return isTeacher() || hasCourseAccess('aice-ts') || isPublicAccess();
+    }
+
     // Publicly readable site access mode (public vs. roster-restricted); teacher-only writable
     match /siteConfig/access {
       allow read: if true;
@@ -70,6 +79,58 @@ service cloud.firestore {
         request.resource.data.studentEmail == userEmail()
       );
       allow delete: if isTeacher();
+    }
+
+    // Winter Reasoning session metadata and card history (teacher only)
+    match /wrMeta/{docId} {
+      allow read, write: if isTeacher();
+    }
+
+    match /wrSessions/{sessionId} {
+      allow read, write: if isTeacher();
+    }
+
+    // Winter Reasoning live rooms: single-doc lookup by 4-letter code (no listing for students/guests)
+    match /wrRooms/{code} {
+      allow get: if isTeacher() || canJoinWinterRoom();
+      allow list, create, delete: if isTeacher();
+      allow update: if isTeacher() || (
+        canJoinWinterRoom() &&
+        resource.data.status != 'closed' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'players', 'playerOrder', 'subs', 'votes', 'ready',
+          'ballot', 'bid', 'results', 'phase', 'status', 'round',
+          'deadline', 'rem', 'tot', 'hc', 'v', 'updatedAt', 'updatedBy'
+        ]) &&
+        request.resource.data.code == resource.data.code &&
+        request.resource.data.sessionId == resource.data.sessionId &&
+        request.resource.data.period == resource.data.period &&
+        request.resource.data.cards == resource.data.cards &&
+        request.resource.data.rounds == resource.data.rounds &&
+        request.resource.data.minPlayers == resource.data.minPlayers &&
+        request.resource.data.maxPlayers == resource.data.maxPlayers &&
+        request.resource.data.chars == resource.data.chars &&
+        request.resource.data.timings == resource.data.timings &&
+        request.resource.data.showKeyPoints == resource.data.showKeyPoints &&
+        request.resource.data.game == resource.data.game &&
+        request.resource.data.paused == resource.data.paused &&
+        request.resource.data.status in ['lobby', 'running', 'finished'] &&
+        request.resource.data.v == resource.data.v + 1
+      );
+    }
+
+    // Winter Reasoning round/score archive for teacher CSV export (write-only for active room transitions)
+    match /wrRoomLogs/{logId} {
+      allow read, delete: if isTeacher();
+      allow create, update: if isTeacher() || (
+        canJoinWinterRoom() &&
+        request.resource.data.code is string &&
+        request.resource.data.sessionId is string &&
+        logId == request.resource.data.sessionId + '__' + request.resource.data.code &&
+        exists(/databases/$(database)/documents/wrRooms/$(request.resource.data.code)) &&
+        get(/databases/$(database)/documents/wrRooms/$(request.resource.data.code)).data.sessionId == request.resource.data.sessionId &&
+        get(/databases/$(database)/documents/wrRooms/$(request.resource.data.code)).data.status != 'closed'
+      );
     }
   }
 }

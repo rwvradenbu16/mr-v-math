@@ -4,6 +4,10 @@ const HealingJourneyApp = lazy(() =>
   import('../apps/healing-journey/HealingJourneyApp.jsx')
 );
 
+const WinterReasoningApp = lazy(() =>
+  import('../apps/winter-reasoning/WinterReasoningApp.jsx')
+);
+
 /**
  * Central catalog of all classroom apps.
  * Apps may belong to one course (courseId + unitId) or multiple courses via
@@ -23,6 +27,17 @@ export const APPS = [
     description:
       'A ten-waypoint guided walk through area between curves, cross-sections, disks, and washers.',
     component: HealingJourneyApp,
+  },
+  {
+    id: 'winter-reasoning',
+    title: 'Winter Reasoning',
+    placements: [{ courseId: 'aice-ts', unitId: 'ts-u4' }],
+    fullBleed: true,
+    immersive: true,
+    status: 'ready',
+    description:
+      'A live classroom write-and-vote critical reasoning game covering credibility, data, flaws, and weak reasoning.',
+    component: WinterReasoningApp,
   },
 ];
 
