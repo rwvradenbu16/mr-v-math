@@ -284,7 +284,6 @@ export async function submitResponse({
         ...(room.subs || {}),
         [playerKey]: { a: cleanA, b: cleanB, t: nowMs },
       },
-      v: (room.v || 1) + 1,
     };
 
     let finalState = updatedRoom;
@@ -296,6 +295,7 @@ export async function submitResponse({
 
     tx.set(ref, {
       ...finalState,
+      v: (room.v || 1) + 1,
       updatedAt: serverTimestamp(),
       updatedBy: playerKey,
     });
@@ -343,7 +343,6 @@ export async function castVote({ code, playerKey, ballotIndex }) {
         ...(room.votes || {}),
         [playerKey]: idx,
       },
-      v: (room.v || 1) + 1,
     };
 
     let finalState = updatedRoom;
@@ -355,6 +354,7 @@ export async function castVote({ code, playerKey, ballotIndex }) {
 
     tx.set(ref, {
       ...finalState,
+      v: (room.v || 1) + 1,
       updatedAt: serverTimestamp(),
       updatedBy: playerKey,
     });
@@ -394,7 +394,6 @@ export async function markReady({ code, playerKey }) {
         ...(room.ready || {}),
         [playerKey]: true,
       },
-      v: (room.v || 1) + 1,
     };
 
     let finalState = updatedRoom;
@@ -410,6 +409,7 @@ export async function markReady({ code, playerKey }) {
 
     tx.set(ref, {
       ...finalState,
+      v: (room.v || 1) + 1,
       updatedAt: serverTimestamp(),
       updatedBy: playerKey,
     });
@@ -465,6 +465,7 @@ export async function advanceIfExpired({
 
     tx.set(ref, {
       ...res.room,
+      v: (room.v || 1) + 1,
       updatedAt: serverTimestamp(),
       updatedBy: actorKey,
     });
@@ -893,6 +894,7 @@ export async function teacherRoomAction({
 
     tx.set(ref, {
       ...next,
+      v: (room.v || 1) + 1,
       updatedAt: serverTimestamp(),
       updatedBy: actor,
     });
