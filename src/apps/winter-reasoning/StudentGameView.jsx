@@ -5,9 +5,10 @@ import {
   choicesFor,
   cleanText,
   formatClock,
-  getParticipants,
+  getActiveParticipants,
   getPlayersList,
   getRankedPlayers,
+  getRevealParticipants,
   GRACE_MS,
   normCode,
 } from './gameEngine.js';
@@ -365,7 +366,12 @@ export default function StudentGameView({
 
   // 250ms UI clock & staggered deadline actions
   useEffect(() => {
-    if (!room || (room.phase !== 'WRITE' && room.phase !== 'VOTE')) {
+    if (
+      !room ||
+      (room.phase !== 'WRITE' &&
+        room.phase !== 'VOTE' &&
+        room.phase !== 'REVEAL')
+    ) {
       return undefined;
     }
     const id = setInterval(() => {
@@ -571,8 +577,12 @@ export default function StudentGameView({
     () => (room ? getRankedPlayers(room) : []),
     [room]
   );
-  const participants = useMemo(
-    () => (room ? getParticipants(room) : []),
+  const activeParticipants = useMemo(
+    () => (room ? getActiveParticipants(room) : []),
+    [room]
+  );
+  const revealParticipants = useMemo(
+    () => (room ? getRevealParticipants(room) : []),
     [room]
   );
 
@@ -580,7 +590,9 @@ export default function StudentGameView({
     room &&
     me &&
     me.jr <= room.round &&
-    (room.phase === 'WRITE' || room.phase === 'VOTE') &&
+    (room.phase === 'WRITE' ||
+      room.phase === 'VOTE' ||
+      room.phase === 'REVEAL') &&
     room.deadline > 0;
   const remMs = showTimer
     ? room.paused
@@ -848,7 +860,7 @@ export default function StudentGameView({
                   )}
                   <p className="wr-status">
                     Answer submitted. {Object.keys(room.subs || {}).length} of{' '}
-                    {participants.length} answers in.
+                    {activeParticipants.length} answers in.
                   </p>
                 </>
               ) : (
@@ -911,7 +923,7 @@ export default function StudentGameView({
                   </div>
                   <p className="wr-status">
                     {Object.keys(room.subs || {}).length} of{' '}
-                    {participants.length} answers in.
+                    {activeParticipants.length} answers in.
                   </p>
                   <p className="wr-hint">
                     Your answer is submitted automatically when the timer ends.
@@ -928,7 +940,7 @@ export default function StudentGameView({
           const ballotChoices = (room.ballot || [])
             .map((b, i) => ({ ...b, i, sub: room.subs?.[b.k] }))
             .filter((item) => !item.h && item.k !== playerIdentity.key && item.sub);
-          const totalVoters = participants.filter(
+          const totalVoters = activeParticipants.filter(
             (p) => choicesFor(room, p.k) > 0
           ).length;
           const question =
@@ -1104,9 +1116,15 @@ export default function StudentGameView({
                 </div>
                 <p className="wr-status">
                   {isReady
-                    ? `Waiting for the others: ${readyCount} of ${participants.length} ready.`
-                    : `${readyCount} of ${participants.length} ready.`}
+                    ? `Waiting for the others: ${readyCount} of ${revealParticipants.length} ready.`
+                    : `${readyCount} of ${revealParticipants.length} ready.`}
                 </p>
+                {room.deadline > 0 && (
+                  <p className="wr-hint">
+                    Advances automatically when everyone is ready or when the
+                    timer ends.
+                  </p>
+                )}
               </div>
             </div>
           );

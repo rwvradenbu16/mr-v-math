@@ -5,9 +5,11 @@ import {
   choicesFor,
   DEFAULT_SETTINGS,
   formatClock,
+  getActiveParticipants,
   getParticipants,
   getPlayersList,
   getRankedPlayers,
+  getRevealParticipants,
 } from './gameEngine.js';
 import {
   addRoomsToSession,
@@ -68,17 +70,18 @@ function leaderText(room) {
 
 function roomProgress(room) {
   const players = getPlayersList(room);
-  const parts = getParticipants(room);
+  const active = getActiveParticipants(room);
   if (room.phase === 'LOBBY') return `${players.length} joined`;
   if (room.phase === 'WRITE') {
-    return `answers ${Object.keys(room.subs || {}).length}/${parts.length}`;
+    return `answers ${Object.keys(room.subs || {}).length}/${active.length}`;
   }
   if (room.phase === 'VOTE') {
-    const voters = parts.filter((p) => choicesFor(room, p.k) > 0).length;
+    const voters = active.filter((p) => choicesFor(room, p.k) > 0).length;
     return `votes ${Object.keys(room.votes || {}).length}/${voters}`;
   }
   if (room.phase === 'REVEAL') {
-    return `ready ${Object.keys(room.ready || {}).length}/${parts.length}`;
+    const revParts = getRevealParticipants(room);
+    return `ready ${Object.keys(room.ready || {}).length}/${revParts.length}`;
   }
   return 'finished';
 }
@@ -91,7 +94,8 @@ function roomStatusNote(room) {
     return count >= min ? 'Ready to start' : `Needs ${min}+ learners`;
   }
   if (room.phase === 'PODIUM') return 'Game over';
-  return '';
+  const awayCount = getParticipants(room).filter((p) => p.away).length;
+  return awayCount > 0 ? `${awayCount} away` : '';
 }
 
 export default function TeacherConsole({
@@ -115,6 +119,7 @@ export default function TeacherConsole({
   const [w1, setW1] = useState(DEFAULT_SETTINGS.w1);
   const [w2, setW2] = useState(DEFAULT_SETTINGS.w2);
   const [voteSecs, setVoteSecs] = useState(DEFAULT_SETTINGS.vote);
+  const [revealSecs, setRevealSecs] = useState(DEFAULT_SETTINGS.reveal);
   const [chars, setChars] = useState(DEFAULT_SETTINGS.chars);
   const [minPlayers, setMinPlayers] = useState(DEFAULT_SETTINGS.minPlayers);
   const [maxPlayers, setMaxPlayers] = useState(DEFAULT_SETTINGS.maxPlayers);
@@ -224,6 +229,7 @@ export default function TeacherConsole({
         w1,
         w2,
         vote: voteSecs,
+        reveal: revealSecs,
         chars,
         minPlayers,
         maxPlayers,
@@ -594,6 +600,20 @@ export default function TeacherConsole({
                         />
                       </div>
                       <div>
+                        <label className="wr-fl" htmlFor="wr-reveal">
+                          Reveal (s, 0 = manual)
+                        </label>
+                        <input
+                          id="wr-reveal"
+                          type="number"
+                          className="wr-input"
+                          min={0}
+                          max={300}
+                          value={revealSecs}
+                          onChange={(e) => setRevealSecs(e.target.value)}
+                        />
+                      </div>
+                      <div>
                         <label className="wr-fl" htmlFor="wr-chars">
                           Max characters
                         </label>
@@ -748,7 +768,9 @@ export default function TeacherConsole({
                       ? CARDS_BY_ID[String(room.cards[room.round - 1])]
                       : null;
                   const showClock =
-                    (room.phase === 'WRITE' || room.phase === 'VOTE') &&
+                    (room.phase === 'WRITE' ||
+                      room.phase === 'VOTE' ||
+                      room.phase === 'REVEAL') &&
                     room.deadline > 0;
                   const leftMs = showClock
                     ? room.paused
@@ -855,18 +877,35 @@ export default function TeacherConsole({
                           </>
                         )}
                         {room.phase === 'REVEAL' && (
-                          <button
-                            type="button"
-                            className="wr-tc-btn pri"
-                            disabled={busy}
-                            onClick={() =>
-                              handleRoomAction(room.code, 'next')
-                            }
-                          >
-                            {room.round >= room.rounds
-                              ? 'Finish game'
-                              : 'Next round'}
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="wr-tc-btn pri"
+                              disabled={busy}
+                              onClick={() =>
+                                handleRoomAction(room.code, 'next')
+                              }
+                            >
+                              {room.round >= room.rounds
+                                ? 'Finish game'
+                                : 'Next round'}
+                            </button>
+                            {room.deadline > 0 && (
+                              <button
+                                type="button"
+                                className="wr-tc-btn"
+                                disabled={busy}
+                                onClick={() =>
+                                  handleRoomAction(
+                                    room.code,
+                                    room.paused ? 'resume' : 'pause'
+                                  )
+                                }
+                              >
+                                {room.paused ? 'Resume' : 'Pause'}
+                              </button>
+                            )}
+                          </>
                         )}
                         {room.phase === 'PODIUM' && (
                           <button
@@ -958,6 +997,39 @@ export default function TeacherConsole({
                                 )}
                               </>
                             )}
+                            <details className="wr-tc-kp">
+                              <summary>
+                                Learners in room ({players.length})
+                              </summary>
+                              <div style={{ marginTop: 6, display: 'grid', gap: 6 }}>
+                                {players.map((p) => {
+                                  const kKey = `kick:${room.code}:${p.k}`;
+                                  const armed = armedKey === kKey;
+                                  return (
+                                    <div key={p.k} className="wr-tc-ans-who">
+                                      <span>
+                                        {p.n}
+                                        {p.away ? ' (away)' : ''}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className={`wr-tc-btn light-warn${armed ? ' armed' : ''}`}
+                                        disabled={busy}
+                                        onClick={() =>
+                                          handleRoomAction(
+                                            room.code,
+                                            'kick',
+                                            p.k
+                                          )
+                                        }
+                                      >
+                                        {armed ? 'Confirm remove' : 'Remove'}
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </details>
                             {subsList.length === 0 ? (
                               <p className="wr-tc-drawer-head">
                                 No answers submitted yet.

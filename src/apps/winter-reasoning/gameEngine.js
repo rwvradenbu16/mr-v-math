@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS = {
   w1: 120,
   w2: 180,
   vote: 45,
+  reveal: 45,
   minPlayers: 3,
   maxPlayers: 8,
   chars: 450,
@@ -161,6 +162,10 @@ export function createInitialRoomState({
       w1: timings.w1,
       w2: timings.w2,
       vote: timings.vote,
+      reveal:
+        timings.reveal === undefined
+          ? DEFAULT_SETTINGS.reveal
+          : timings.reveal,
     },
     chars,
     minPlayers,
@@ -230,6 +235,23 @@ export function getParticipants(room) {
   return getPlayersList(room).filter((p) => p.jr <= round);
 }
 
+export function getActiveParticipants(room) {
+  const parts = getParticipants(room);
+  const active = parts.filter((p) => !p.away);
+  return active.length > 0 ? active : parts;
+}
+
+export function getRevealParticipants(room) {
+  const parts = getParticipants(room);
+  const acted = parts.filter(
+    (p) =>
+      Boolean(room?.subs?.[p.k]) ||
+      room?.votes?.[p.k] !== undefined ||
+      Boolean(room?.ready?.[p.k])
+  );
+  return acted.length > 0 ? acted : getActiveParticipants(room);
+}
+
 export function getRankedPlayers(room) {
   const list = getPlayersList(room);
   return list
@@ -247,18 +269,22 @@ export function choicesFor(room, playerKey) {
 }
 
 export function isPhaseAllDone(room) {
-  const parts = getParticipants(room);
-  if (!parts.length) return false;
   if (room.phase === 'WRITE') {
-    return parts.every((p) => Boolean(room.subs?.[p.k]));
+    const active = getActiveParticipants(room);
+    if (!active.length) return false;
+    return active.every((p) => Boolean(room.subs?.[p.k]));
   }
   if (room.phase === 'VOTE') {
-    const voters = parts.filter((p) => choicesFor(room, p.k) > 0);
+    const voters = getActiveParticipants(room).filter(
+      (p) => choicesFor(room, p.k) > 0
+    );
     if (!voters.length) return false;
     return voters.every((p) => room.votes?.[p.k] !== undefined);
   }
   if (room.phase === 'REVEAL') {
-    return parts.every((p) => Boolean(room.ready?.[p.k]));
+    const revParts = getRevealParticipants(room);
+    if (!revParts.length) return false;
+    return revParts.every((p) => Boolean(room.ready?.[p.k]));
   }
   return false;
 }
@@ -269,6 +295,18 @@ export function buildResponseId(room, indexOneBased) {
 
 export function applyStartRound(room, nowMs) {
   const next = cloneRoom(room);
+  if (next.round > 0) {
+    Object.values(next.players).forEach((p) => {
+      if (p.jr <= next.round) {
+        const acted = Boolean(
+          next.subs?.[p.k] ||
+            next.votes?.[p.k] !== undefined ||
+            next.ready?.[p.k]
+        );
+        p.away = !acted;
+      }
+    });
+  }
   const nextRound = next.round + 1;
   const cardId = next.cards[nextRound - 1];
   const card = CARDS_BY_ID[String(cardId)];
@@ -368,8 +406,17 @@ export function applyToReveal(room, nowMs) {
   next.paused = false;
   next.rem = 0;
   next.ready = {};
-  next.deadline = 0;
-  next.tot = 0;
+  const revSecs =
+    next.timings?.reveal === undefined
+      ? DEFAULT_SETTINGS.reveal
+      : Number(next.timings.reveal);
+  if (revSecs > 0) {
+    next.tot = revSecs * 1000;
+    next.deadline = nowMs + next.tot;
+  } else {
+    next.deadline = 0;
+    next.tot = 0;
+  }
   next.v += 1;
 
   return { room: next, logRound };
@@ -511,6 +558,28 @@ export function applyNewGame(room, nextCards, nowMs) {
   Object.values(next.players).forEach((p) => {
     p.s = 0;
     p.jr = 1;
+    p.away = false;
   });
   return applyStartRound(next, nowMs);
+}
+
+export function applyRemovePlayer(room, targetKey, nowMs) {
+  if (!room.players?.[targetKey]) {
+    throw new Error('Player not found.');
+  }
+  const next = cloneRoom(room);
+  delete next.players[targetKey];
+  next.playerOrder = next.playerOrder.filter((k) => k !== targetKey);
+  if (next.ready) delete next.ready[targetKey];
+  next.v += 1;
+
+  if (
+    (next.phase === 'WRITE' ||
+      next.phase === 'VOTE' ||
+      next.phase === 'REVEAL') &&
+    isPhaseAllDone(next)
+  ) {
+    return applyAdvancePhase(next, nowMs);
+  }
+  return { room: next };
 }

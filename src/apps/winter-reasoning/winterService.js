@@ -18,6 +18,7 @@ import {
   applyAdvancePhase,
   applyHideAnswer,
   applyNewGame,
+  applyRemovePlayer,
   applyStartRound,
   clampInt,
   cleanText,
@@ -183,12 +184,14 @@ export async function joinRoom({ code, playerKey, email, name }) {
         n: cleanName,
         s: 0,
         jr: (room.round || 0) + 1,
+        away: false,
       };
       playerOrder.push(playerKey);
     } else {
       players[playerKey] = {
         ...players[playerKey],
         n: cleanName,
+        away: false,
       };
     }
 
@@ -280,6 +283,10 @@ export async function submitResponse({
 
     const updatedRoom = {
       ...room,
+      players: {
+        ...(room.players || {}),
+        [playerKey]: { ...me, away: false },
+      },
       subs: {
         ...(room.subs || {}),
         [playerKey]: { a: cleanA, b: cleanB, t: nowMs },
@@ -339,6 +346,10 @@ export async function castVote({ code, playerKey, ballotIndex }) {
 
     const updatedRoom = {
       ...room,
+      players: {
+        ...(room.players || {}),
+        [playerKey]: { ...me, away: false },
+      },
       votes: {
         ...(room.votes || {}),
         [playerKey]: idx,
@@ -390,6 +401,10 @@ export async function markReady({ code, playerKey }) {
 
     const updatedRoom = {
       ...room,
+      players: {
+        ...(room.players || {}),
+        [playerKey]: { ...me, away: false },
+      },
       ready: {
         ...(room.ready || {}),
         [playerKey]: true,
@@ -453,7 +468,13 @@ export async function advanceIfExpired({
     ) {
       return;
     }
-    if (room.phase !== 'WRITE' && room.phase !== 'VOTE') return;
+    if (
+      room.phase !== 'WRITE' &&
+      room.phase !== 'VOTE' &&
+      room.phase !== 'REVEAL'
+    ) {
+      return;
+    }
     if (!room.deadline || nowMs < room.deadline + GRACE_MS) return;
 
     const res = applyAdvancePhase(room, nowMs);
@@ -535,6 +556,7 @@ export async function createSession({
   w1,
   w2,
   vote,
+  reveal,
   chars,
   minPlayers,
   maxPlayers,
@@ -548,6 +570,7 @@ export async function createSession({
     w1: clampInt(w1, DEFAULT_SETTINGS.w1, 20, 900),
     w2: clampInt(w2, DEFAULT_SETTINGS.w2, 20, 900),
     vote: clampInt(vote, DEFAULT_SETTINGS.vote, 10, 300),
+    reveal: clampInt(reveal, DEFAULT_SETTINGS.reveal, 0, 300),
   };
   const charLimit = clampInt(chars, DEFAULT_SETTINGS.chars, 80, 1000);
   const minP = clampInt(minPlayers, DEFAULT_SETTINGS.minPlayers, 2, 8);
@@ -812,10 +835,11 @@ export async function teacherRoomAction({
         logScores: res.logScores || null,
       };
     } else if (action === 'pause') {
-      if (
-        (room.phase !== 'WRITE' && room.phase !== 'VOTE') ||
-        room.paused
-      ) {
+      const canPause =
+        room.phase === 'WRITE' ||
+        room.phase === 'VOTE' ||
+        (room.phase === 'REVEAL' && room.deadline > 0);
+      if (!canPause || room.paused) {
         outcome = {
           skip: room.paused ? 'already paused' : room.phase.toLowerCase(),
         };
@@ -855,26 +879,25 @@ export async function teacherRoomAction({
         };
       }
     } else if (action === 'kick') {
-      if (room.phase !== 'LOBBY') {
-        outcome = { skip: 'already started' };
+      if (
+        room.phase !== 'LOBBY' &&
+        room.phase !== 'WRITE' &&
+        room.phase !== 'VOTE' &&
+        room.phase !== 'REVEAL'
+      ) {
+        outcome = { skip: room.phase.toLowerCase() };
         return;
       }
       const targetKey = String(arg || '');
-      if (!room.players?.[targetKey]) {
-        outcome = { skip: 'player not found' };
-        return;
+      const res = applyRemovePlayer(room, targetKey, nowMs);
+      next = res.room;
+      if (res.logRound || res.logScores) {
+        archive = {
+          room: next,
+          logRound: res.logRound || null,
+          logScores: res.logScores || null,
+        };
       }
-      const players = { ...room.players };
-      delete players[targetKey];
-      const playerOrder = (room.playerOrder || []).filter(
-        (k) => k !== targetKey
-      );
-      next = {
-        ...room,
-        players,
-        playerOrder,
-        v: (room.v || 1) + 1,
-      };
     } else if (action === 'newgame') {
       if (room.phase !== 'PODIUM') {
         outcome = { skip: 'the game is not finished' };
